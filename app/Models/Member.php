@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['user_id', 'application_id', 'name', 'email'])]
+#[Fillable(['user_id', 'application_id', 'user_group_id', 'name'])]
 class Member extends Model
 {
     protected $table = 'member';
@@ -22,6 +22,11 @@ class Member extends Model
     public function application(): BelongsTo
     {
         return $this->belongsTo(Application::class, 'application_id');
+    }
+
+    public function userGroup(): BelongsTo
+    {
+        return $this->belongsTo(UserGroup::class, 'user_group_id');
     }
 
     public function entries(): HasMany

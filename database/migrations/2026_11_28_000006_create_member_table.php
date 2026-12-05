@@ -11,7 +11,6 @@ return new class extends Migration
         Schema::create('member', function (Blueprint $table): void {
             $table->increments('member_id');
             $table->string('name');
-            $table->string('email');
             $table->timestamp('created_at')->useCurrent();
             $table->timestamp('updated_at')->useCurrent()->useCurrentOnUpdate();
         });

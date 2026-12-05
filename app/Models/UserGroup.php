@@ -15,4 +15,9 @@ class UserGroup extends Model
     {
         return $this->hasMany(Entry::class, 'user_group_id');
     }
+
+    public function members(): HasMany
+    {
+        return $this->hasMany(Member::class, 'user_group_id');
+    }
 }
