@@ -27,6 +27,7 @@ Route::post('/logout', LogoutController::class)->middleware('auth:sanctum');
 Route::get('/categories', ListCategoriesController::class);
 Route::get('/statuses', ListStatusesController::class);
 Route::get('/user-groups', ListUserGroupsController::class);
+
 Route::get('/entries', ListEntriesController::class);
 Route::post('/entries', CreateEntryController::class)->middleware('auth:sanctum');
 Route::get('/entries/{entry}/discussions', ListEntryDiscussionsController::class);

@@ -25,17 +25,6 @@ class CreateEntryController extends Controller
 
         $application_id = (int) $application_id;
 
-        $validated_data = $request->validate([
-            'type' => ['required', 'string', 'max:255'],
-            'title' => ['required', 'string', 'max:255'],
-            'description' => ['required', 'string'],
-            'category_id' => ['required', 'integer', Rule::exists('category', 'category_id')],
-            'user_group_id' => ['required', 'integer', Rule::exists('user_group', 'user_group_id')],
-            'status_id' => ['required', 'integer', Rule::exists('status', 'status_id')],
-            'teacher_name' => ['sometimes', 'nullable', 'string', 'max:255'],
-            'teacher_instrument' => ['sometimes', 'nullable', 'string', 'max:255'],
-        ]);
-
         $member = Member::query()
             ->where('user_id', $request->user()->id)
             ->where('application_id', $application_id)
@@ -43,13 +32,25 @@ class CreateEntryController extends Controller
 
         if (! $member) {
             return response()->json([
-                'message' => 'You need membership in this application to create an entry.',
+                'code' => 'member_only_entry_creation',
+                'message' => 'Only members can create new entries.',
             ], 403);
         }
+
+        $validated_data = $request->validate([
+            'type' => ['required', 'string', 'max:255'],
+            'title' => ['required', 'string', 'max:255'],
+            'description' => ['required', 'string'],
+            'category_id' => ['required', 'integer', Rule::exists('category', 'category_id')],
+            'status_id' => ['required', 'integer', Rule::exists('status', 'status_id')],
+            'teacher_name' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'teacher_instrument' => ['sometimes', 'nullable', 'string', 'max:255'],
+        ]);
 
         $entry = DB::transaction(function () use ($validated_data, $application_id, $member): Entry {
             return Entry::query()->create([
                 ...$validated_data,
+                'user_group_id' => $member->user_group_id,
                 'member_id' => $member->member_id,
                 'application_id' => $application_id,
             ]);

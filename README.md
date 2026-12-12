@@ -1,4 +1,4 @@
-# Remo backend
+# Feature request backend
 
 Solely backend endpoint with Sanctum authentication that returns token.
 
@@ -38,9 +38,5 @@ POST suggestion
 ### admin area
 GET ideas top 10 by most voted
 
-# Remo_backend
-# Remo_backend
-
-
 ### TODO
-# Feature_request_backend
+[x] Add localisation identifiers to api response messages (where necessary)

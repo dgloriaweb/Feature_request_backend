@@ -11,8 +11,6 @@ return new class extends Migration
         Schema::create('user_group', function (Blueprint $table): void {
             $table->increments('user_group_id');
             $table->string('code');
-            $table->string('label');
-            $table->text('description');
             $table->timestamp('created_at')->useCurrent();
             $table->timestamp('updated_at')->useCurrent()->useCurrentOnUpdate();
         });
