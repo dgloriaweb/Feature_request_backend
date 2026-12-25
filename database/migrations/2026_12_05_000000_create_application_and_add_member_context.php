@@ -12,6 +12,7 @@ return new class extends Migration
             $table->increments('application_id');
             $table->string('name');
             $table->string('url');
+            $table->tinyint('status');
             $table->timestamp('created_at')->useCurrent();
             $table->timestamp('updated_at')->useCurrent()->useCurrentOnUpdate();
         });
