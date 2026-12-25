@@ -21,16 +21,18 @@ return [
 
     'allowed_methods' => ['*'],
 
-    // Keep fixed origins here. Active application URLs are added at request time.
-    // Use a comma-separated list of scheme + host + optional port values.
+    // Comma-separated list of allowed origins (scheme + host + optional port).
+    // Example:
     'allowed_origins' => array_values(array_filter(array_map(
-        static fn (string $origin): string => trim($origin),
+        static fn(string $origin): string => trim($origin),
         explode(',', env('CORS_ALLOWED_ORIGINS', env('FRONTEND_URL', 'http://localhost:5173')))
     ))),
 
-    // Leave patterns empty so inactive applications cannot bypass the status check.
+    // Optional comma-separated regex patterns (without surrounding quotes).
+    // Example:
+    // CORS_ALLOWED_ORIGIN_PATTERNS=#^https://.*\\.netlify\\.app$#
     'allowed_origins_patterns' => array_values(array_filter(array_map(
-        static fn (string $pattern): string => trim($pattern),
+        static fn(string $pattern): string => trim($pattern),
         explode(',', env('CORS_ALLOWED_ORIGIN_PATTERNS', ''))
     ))),
 

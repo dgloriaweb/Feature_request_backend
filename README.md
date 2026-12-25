@@ -40,8 +40,5 @@ GET ideas top 10 by most voted
 
 ### TODO
 [x] Add localisation identifiers to api response messages (where necessary)
-[x] Modify url and port in .env 8081
-[x] Modify db port in .env 3307
-[x] Modify app key in .env 
-[x] Add frontend url 5174
+
 
