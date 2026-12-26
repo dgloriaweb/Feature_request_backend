@@ -15,15 +15,12 @@ class CreateEntryController extends Controller
 {
     public function __invoke(Request $request): EntryResource|JsonResponse
     {
-        $application_id = config('app.application_id');
+        $application_context = validator(
+            ['application_id' => $request->query('application_id')],
+            ['application_id' => ['required', 'integer', Rule::exists('application', 'application_id')]],
+        )->validate();
 
-        if (! is_numeric($application_id) || (int) $application_id < 1) {
-            return response()->json([
-                'message' => 'The application context is not configured.',
-            ], 503);
-        }
-
-        $application_id = (int) $application_id;
+        $application_id = (int) $application_context['application_id'];
 
         $member = Member::query()
             ->where('user_id', $request->user()->id)
@@ -41,7 +38,7 @@ class CreateEntryController extends Controller
             'type' => ['required', 'string', 'max:255'],
             'title' => ['required', 'string', 'max:255'],
             'description' => ['required', 'string'],
-            'category_id' => ['required', 'integer', Rule::exists('category', 'category_id')],
+            'category_id' => ['required', 'integer', Rule::exists('category', 'category_id')->where('application_id', $application_id)],
             'status_id' => ['required', 'integer', Rule::exists('status', 'status_id')],
             'teacher_name' => ['sometimes', 'nullable', 'string', 'max:255'],
             'teacher_instrument' => ['sometimes', 'nullable', 'string', 'max:255'],
