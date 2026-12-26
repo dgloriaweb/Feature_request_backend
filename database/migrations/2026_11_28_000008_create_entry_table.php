@@ -19,14 +19,9 @@ return new class extends Migration
             $table->unsignedInteger('status_id');
             $table->string('teacher_name')->default('');
             $table->string('teacher_instrument')->default('');
+            $table->unsignedInteger('application_id');
             $table->timestamp('created_at')->useCurrent();
             $table->timestamp('updated_at')->useCurrent()->useCurrentOnUpdate();
-
         });
-    }
-
-    public function down(): void
-    {
-        Schema::dropIfExists('entry');
     }
 };

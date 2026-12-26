@@ -13,13 +13,9 @@ return new class extends Migration
             $table->string('code');
             $table->string('name');
             $table->text('description');
+            $table->unsignedInteger('application_id');
             $table->timestamp('created_at')->useCurrent();
             $table->timestamp('updated_at')->useCurrent()->useCurrentOnUpdate();
         });
-    }
-
-    public function down(): void
-    {
-        Schema::dropIfExists('category');
     }
 };
