@@ -18,13 +18,14 @@ class CreateNewUser implements CreatesNewUsers
     /**
      * Validate and create a newly registered user.
      *
-     * @param  array<string, string>  $input
+     * @param  array<string, mixed>  $input
      *
      * @throws ValidationException
      */
     public function create(array $input): User
     {
-        Validator::make($input, [
+        $validated = Validator::make($input, [
+            'application_id' => ['required', 'integer', Rule::exists('application', 'application_id')],
             'name' => ['nullable', 'string', 'max:255'],
             'email' => [
                 'required',
@@ -36,16 +37,16 @@ class CreateNewUser implements CreatesNewUsers
             'password' => $this->passwordRules(),
         ])->validate();
 
-        return DB::transaction(function () use ($input): User {
+        return DB::transaction(function () use ($validated): User {
             $user = User::create([
-                'name' => $input['name'] ?? '',
-                'email' => $input['email'],
-                'password' => Hash::make($input['password']),
+                'name' => $validated['name'] ?? '',
+                'email' => $validated['email'],
+                'password' => Hash::make($validated['password']),
             ]);
 
             Member::create([
                 'user_id' => $user->id,
-                'application_id' => 1,
+                'application_id' => $validated['application_id'],
                 'user_group_id' => 4,
             ]);
 

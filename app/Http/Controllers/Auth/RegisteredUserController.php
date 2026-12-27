@@ -11,6 +11,7 @@ use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules;
 use Illuminate\Validation\ValidationException;
 
@@ -23,22 +24,23 @@ class RegisteredUserController extends Controller
      */
     public function store(Request $request): Response
     {
-        $request->validate([
+        $validated = $request->validate([
+            'application_id' => ['required', 'integer', Rule::exists('application', 'application_id')],
             'name' => ['nullable', 'string', 'max:255'],
             'email' => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:'.User::class],
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
         ]);
 
-        $user = DB::transaction(function () use ($request): User {
+        $user = DB::transaction(function () use ($validated): User {
             $user = User::create([
-                'name' => $request->input('name') ?? '',
-                'email' => $request->email,
-                'password' => Hash::make($request->string('password')),
+                'name' => $validated['name'] ?? '',
+                'email' => $validated['email'],
+                'password' => Hash::make($validated['password']),
             ]);
 
             Member::create([
                 'user_id' => $user->id,
-                'application_id' => 1,
+                'application_id' => $validated['application_id'],
                 'user_group_id' => 4,
             ]);
 
