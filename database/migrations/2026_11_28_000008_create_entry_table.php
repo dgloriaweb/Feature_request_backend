@@ -17,8 +17,8 @@ return new class extends Migration
             $table->unsignedInteger('category_id');
             $table->unsignedInteger('user_group_id');
             $table->unsignedInteger('status_id');
-            $table->string('teacher_name')->default('');
-            $table->string('teacher_instrument')->default('');
+            $table->string('teacher_name')->nullable('');
+            $table->string('teacher_instrument')->nullable('');
             $table->unsignedInteger('application_id');
             $table->timestamp('created_at')->useCurrent();
             $table->timestamp('updated_at')->useCurrent()->useCurrentOnUpdate();

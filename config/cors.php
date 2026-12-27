@@ -22,10 +22,9 @@ return [
     'allowed_methods' => ['*'],
 
     // Comma-separated list of allowed origins (scheme + host + optional port).
-    // Example:
     'allowed_origins' => array_values(array_filter(array_map(
         static fn(string $origin): string => trim($origin),
-        explode(',', env('CORS_ALLOWED_ORIGINS', env('FRONTEND_URL', 'http://localhost:5173')))
+        explode(',', env('CORS_ALLOWED_ORIGINS', ''))
     ))),
 
     // Optional comma-separated regex patterns (without surrounding quotes).
