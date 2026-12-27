@@ -11,6 +11,7 @@ class EntryResource extends JsonResource
     {
         return [
             'entry_id' => $this->entry_id,
+            'application_id' => $this->application_id,
             'member_id' => $this->member_id,
             'type' => $this->type,
             'title' => $this->title,

@@ -11,7 +11,6 @@ return new class extends Migration
         Schema::create('member', function (Blueprint $table): void {
             $table->increments('member_id');
             $table->unsignedBigInteger('user_id');
-            $table->string('name');
             $table->unsignedInteger('application_id');
             $table->unsignedInteger('user_group_id');
             $table->timestamp('created_at')->useCurrent();

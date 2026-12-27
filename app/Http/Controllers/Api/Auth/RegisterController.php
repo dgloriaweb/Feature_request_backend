@@ -54,7 +54,6 @@ class RegisterController extends Controller
                 'user_id' => $user->id,
                 'application_id' => $validated_data['application_id'],
                 'user_group_id' => 4,
-                'name' => $user->name,
             ]);
 
             return [$user, $user->createToken('api')->plainTextToken];
