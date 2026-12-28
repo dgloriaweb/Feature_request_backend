@@ -57,7 +57,7 @@ class CreateEntryController extends Controller
             'category',
             'status',
             'userGroup',
-            'member',
+            'member.user:id,name',
             'votes',
             'discussions',
         ]));

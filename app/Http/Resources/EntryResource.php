@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Models\Member;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -26,7 +27,10 @@ class EntryResource extends JsonResource
             'category' => $this->whenLoaded('category'),
             'status' => $this->whenLoaded('status'),
             'user_group' => $this->whenLoaded('userGroup'),
-            'member' => $this->whenLoaded('member'),
+            'member' => $this->whenLoaded('member', fn (Member $member) => [
+                ...$member->attributesToArray(),
+                'user' => $member->relationLoaded('user') ? $member->user?->only(['id', 'name']) : null,
+            ]),
             'votes' => $this->whenLoaded('votes'),
             'discussions' => $this->whenLoaded('discussions'),
         ];

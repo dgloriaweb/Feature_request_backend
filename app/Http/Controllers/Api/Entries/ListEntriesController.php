@@ -20,7 +20,7 @@ class ListEntriesController extends Controller
         return EntryResource::collection(
             Entry::query()
                 ->where('application_id', $validated['application_id'])
-                ->with(['category', 'status', 'userGroup', 'member', 'votes', 'discussions'])
+                ->with(['category', 'status', 'userGroup', 'member.user:id,name', 'votes', 'discussions'])
                 ->orderBy('entry_id')
                 ->get()
         );
