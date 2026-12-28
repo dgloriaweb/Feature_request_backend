@@ -26,6 +26,7 @@ Route::post('/login', LoginController::class)->middleware(['guest', 'throttle:pa
 Route::post('/auth', AuthController::class)->middleware(['guest', 'throttle:password-login']);
 
 Route::get('/user', MeController::class)->middleware('auth:sanctum');
+Route::get('/user/name', [MeController::class, 'name'])->middleware('auth:sanctum');
 
 Route::post('/logout', LogoutController::class)->middleware('auth:sanctum');
 

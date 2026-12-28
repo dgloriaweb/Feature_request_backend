@@ -20,5 +20,13 @@ class MeController extends Controller
     {
         return response()->json($request->user());
     }
+
+    #[Endpoint('Current username', 'Return the authenticated user ID and display name for the username form.')]
+    #[Response(['id' => 1, 'name' => 'Test User'], status: 200)]
+    public function name(Request $request): JsonResponse
+    {
+        return response()->json($request->user()->only(['id', 'name']))
+            ->header('Cache-Control', 'private, no-store');
+    }
 }
 
