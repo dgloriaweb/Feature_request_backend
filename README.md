@@ -39,6 +39,8 @@ POST suggestion
 GET ideas top 10 by most voted
 
 ### TODO
-[x] Add localisation identifiers to api response messages (where necessary)
+- [x] Add localisation identifiers to api response messages (where necessary)
+- [ ] Send email to admins on locked users
+- [ ] Develop user lock out
 
 
