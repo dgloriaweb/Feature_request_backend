@@ -68,6 +68,8 @@ return [
 
     'frontend_url' => env('FRONTEND_URL', env('APP_URL', 'http://localhost')),
 
+    'frontend_app_redirect' => env('FRONTEND_APP_REDIRECT'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Timezone

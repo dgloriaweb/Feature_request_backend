@@ -14,7 +14,7 @@ class ApplicationContextController extends Controller
         $origin = self::normalize($request->header('Origin'));
 
         if ($origin === 'http://localhost:5175') {
-            $origin = 'https://unknown.netlify.app';
+            $origin = self::normalize(config('app.frontend_app_redirect')) ?? $origin;
         }
 
         $application = Application::query()->get()->first(
