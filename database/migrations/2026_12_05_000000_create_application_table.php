@@ -12,7 +12,7 @@ return new class extends Migration
             $table->increments('application_id');
             $table->string('name');
             $table->string('url');
-            $table->string('slug')->nullable()->unique('application_slug_unique');
+            $table->string('slug')->unique('application_slug_unique');
             $table->tinyInteger('status');
             $table->timestamp('created_at')->useCurrent();
             $table->timestamp('updated_at')->useCurrent()->useCurrentOnUpdate();
