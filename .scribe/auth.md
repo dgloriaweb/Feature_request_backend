@@ -1,7 +1,3 @@
-# Authenticating requests
+# Account access
 
-To authenticate requests, include an **`Authorization`** header with the value **`"Bearer {{auth_token}}"`**.
-
-All authenticated endpoints are marked with a `requires authentication` badge in the documentation below.
-
-You can retrieve your token by visiting your dashboard and clicking <b>Generate API token</b>.
+Some API features require authorised access. Contact the project maintainers if you need access or have questions about permissions.

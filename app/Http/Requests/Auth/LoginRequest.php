@@ -2,85 +2,112 @@
 
 namespace App\Http\Requests\Auth;
 
+use App\Models\Application;
+use App\Models\User;
+use App\Models\UserEvent;
 use Illuminate\Auth\Events\Lockout;
-use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class LoginRequest extends FormRequest
 {
-    /**
-     * Determine if the user is authorized to make this request.
-     */
-    public function authorize(): bool
-    {
-        return true;
-    }
-
-    /**
-     * Get the validation rules that apply to the request.
-     *
-     * @return array<string, ValidationRule|array<mixed>|string>
-     */
     public function rules(): array
     {
         return [
-            'email' => ['required', 'string', 'email'],
+            'email' => ['required', 'string', 'email', 'max:255'],
             'password' => ['required', 'string'],
         ];
     }
 
-    /**
-     * Attempt to authenticate the request's credentials.
-     *
-     * @throws ValidationException
-     */
     public function authenticate(): void
     {
-        $this->ensureIsNotRateLimited();
-
-        if (! Auth::attempt($this->only('email', 'password'), $this->boolean('remember'))) {
-            RateLimiter::hit($this->throttleKey());
-
-            throw ValidationException::withMessages([
-                'email' => __('auth.failed'),
-            ]);
-        }
-
-        RateLimiter::clear($this->throttleKey());
+        $this->attempt(false);
     }
 
-    /**
-     * Ensure the login request is not rate limited.
-     *
-     * @throws ValidationException
-     */
-    public function ensureIsNotRateLimited(): void
+    public function authenticateForToken(): array
     {
-        if (! RateLimiter::tooManyAttempts($this->throttleKey(), 5)) {
-            return;
-        }
-
-        event(new Lockout($this));
-
-        $seconds = RateLimiter::availableIn($this->throttleKey());
-
-        throw ValidationException::withMessages([
-            'email' => trans('auth.throttle', [
-                'seconds' => $seconds,
-                'minutes' => ceil($seconds / 60),
-            ]),
-        ]);
+        return $this->attempt(true);
     }
 
-    /**
-     * Get the rate limiting throttle key for the request.
-     */
-    public function throttleKey(): string
+    private function attempt(bool $token): array
     {
-        return Str::transliterate(Str::lower($this->input('email')).'|'.$this->ip());
+        $credentials = $this->validated();
+        $credentials['email'] = Str::lower($credentials['email']);
+        $application = Application::fromOrigin($this->header('Origin'))?->getKey();
+        $guard = Auth::guard('web');
+
+        // The user row exists even for simultaneous first failures. Unlock takes the same lock first.
+        $result = DB::transaction(function () use ($credentials, $guard, $application, $token) {
+            $user = User::where('email', $credentials['email'])->lockForUpdate()->first();
+            if (! $user) {
+                // Spend a password hash even when there is no account.
+                Hash::make(Str::random(32));
+
+                return null;
+            }
+
+            $attempt = $user->loginAttempt()->firstOrNew();
+            $valid = $guard->getProvider()->validateCredentials($user, $credentials);
+
+            if (! $user->is_active || $attempt->locked_at) {
+                UserEvent::record($user, 'LOGIN_FAILED', $this, application: $application,
+                    details: $user->is_active ? 'Account locked' : 'Account disabled');
+
+                return $valid && $user->is_active ? 'locked' : null;
+            }
+
+            if (! $valid) {
+                $attempt->failed_attempts++;
+                if ($attempt->failed_attempts >= 5) {
+                    $attempt->locked_at = now();
+                }
+                $attempt->save();
+                UserEvent::record($user, 'LOGIN_FAILED', $this, application: $application);
+                if ($attempt->locked_at) {
+                    UserEvent::record($user, 'LOGIN_LOCKED', $this, application: $application);
+                }
+
+                return null;
+            }
+
+            if ($attempt->exists) {
+                $attempt->delete();
+            }
+            if (config('hashing.rehash_on_login', true)) {
+                $guard->getProvider()->rehashPasswordIfRequired($user, $credentials);
+            }
+            UserEvent::record($user, 'LOGIN_SUCCESS', $this, $user->id, $application);
+
+            if ($token) {
+                return ['success' => true, 'user' => $user, 'token' => $user->createToken('api')->plainTextToken];
+            }
+
+            $guard->login($user, $this->boolean('remember'));
+
+            return [];
+        });
+
+        // Commit failures before responding. Only disclose a restriction after password verification.
+        if ($result === 'locked') {
+            event(new Lockout($this));
+
+            throw new HttpResponseException(response()->json([
+                'success' => false,
+                'code' => 'login_locked',
+                'message' => 'Too many failed login attempts. Please contact an administrator.',
+            ], 429));
+        }
+
+        if ($result === null) {
+            $message = $token ? 'The provided credentials are incorrect.' : __('auth.failed');
+            throw ValidationException::withMessages(['email' => [$message]]);
+        }
+
+        return $result;
     }
 }

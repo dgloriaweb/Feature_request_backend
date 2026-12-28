@@ -1,0 +1,251 @@
+<?php
+
+namespace Tests\Feature\Auth;
+
+use App\Models\LoginAttempt;
+use App\Models\Member;
+use App\Models\User;
+use App\Models\UserEvent;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Password;
+use Tests\TestCase;
+
+class LoginLockoutTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function lock(User $user): LoginAttempt
+    {
+        foreach (['/login', '/login', '/login', '/api/login', '/api/login'] as $index => $route) {
+            $wrong = ['email' => strtoupper($user->email), 'password' => 'wrong'];
+            if ($route === '/login') {
+                $this->post($route, $wrong)->assertSessionHasErrors('email');
+            } else {
+                $this->postJson($route, $wrong)->assertUnprocessable()->assertJsonValidationErrors('email');
+            }
+            $attempt = LoginAttempt::sole();
+            $this->assertSame($index + 1, $attempt->failed_attempts);
+            $this->assertSame($index === 4, $attempt->locked_at !== null);
+        }
+
+        return $attempt;
+    }
+
+    public function test_global_fifth_failure_and_changed_ip_and_password_cannot_bypass_lock(): void
+    {
+        $user = User::factory()->create();
+        $this->withHeaders(['Sec-CH-UA-Mobile' => '?0', 'Sec-CH-UA-Platform' => '"Linux"', 'Accept-Language' => 'hu']);
+        $attempt = $this->lock($user);
+        $this->assertTrue($user->fresh()->is_active);
+        $this->assertSame(['LOGIN_LOCKED', ...array_fill(0, 5, 'LOGIN_FAILED')], $user->events()->pluck('event_type')->all());
+        $this->assertSame(6, $user->events()->where(['is_mobile' => false, 'platform' => 'Linux',
+            'accept_language' => 'hu', 'ip_address' => '127.0.0.1'])->count());
+
+        $this->travel(1)->year();
+        $this->withServerVariables(['REMOTE_ADDR' => '2001:db8::1']);
+        foreach (['/api/login', '/api/auth', '/login'] as $route) {
+            $this->postJson($route, ['email' => $user->email, 'password' => 'password'])
+                ->assertStatus(429)->assertJsonPath('code', 'login_locked')->assertHeaderMissing('Retry-After');
+        }
+        $this->assertDatabaseHas('user_events', ['event_type' => 'LOGIN_FAILED', 'ip_address' => '2001:db8::1']);
+        $this->postJson('/reset-password', [
+            'email' => $user->email,
+            'token' => Password::createToken($user),
+            'password' => 'replacement-password',
+            'password_confirmation' => 'replacement-password',
+        ])->assertOk();
+        $this->assertSame(1, $user->events()->where('event_type', 'PASSWORD_CHANGED')->count());
+        $this->postJson('/api/auth', ['email' => $user->email, 'password' => 'replacement-password'])->assertStatus(429);
+        $this->assertGuest();
+        $this->assertDatabaseCount('personal_access_tokens', 0);
+        $this->assertTrue($attempt->locked_at->equalTo($attempt->fresh()->locked_at));
+        $this->assertSame(5, $attempt->fresh()->failed_attempts);
+        $this->assertSame(1, UserEvent::where('event_type', 'LOGIN_LOCKED')->count());
+    }
+
+    public function test_success_after_four_failures_clears_only_current_state(): void
+    {
+        $user = User::factory()->create();
+        foreach (range(1, 4) as $i) {
+            $this->postJson('/api/auth', ['email' => $user->email, 'password' => 'wrong'])->assertUnprocessable();
+        }
+        $credentials = ['email' => $user->email, 'password' => 'password'];
+        $this->withHeader('Sec-CH-UA-Mobile', '?1')->postJson('/api/login', $credentials)
+            ->assertOk()->assertJsonStructure(['success', 'user', 'token']);
+        $this->assertGuest();
+        $this->assertDatabaseCount('login_attempts', 0);
+        $this->assertDatabaseCount('user_events', 5);
+        $this->assertDatabaseHas('user_events', ['event_type' => 'LOGIN_SUCCESS', 'is_mobile' => true]);
+        $this->postJson('/login', $credentials)->assertNoContent();
+        $this->assertAuthenticatedAs($user);
+        $this->assertSame(2, $user->events()->where('event_type', 'LOGIN_SUCCESS')->count());
+    }
+
+    public function test_unlock_is_authorised_audited_once_and_preserves_disabled_status_and_history(): void
+    {
+        $admin = User::factory()->create();
+        $user = User::factory()->create();
+        $other = User::factory()->create();
+        config(['auth.login_lockout.admin_ids' => [(string) $admin->id]]);
+        $attempt = $this->lock($user);
+        $user->is_active = false;
+        $user->save();
+        $history = $user->events()->pluck('id');
+        $url = "/api/admin/login-lockouts/{$attempt->id}/unlock";
+        $this->postJson($url)->assertUnauthorized();
+        Auth::forgetGuards();
+        $this->withToken($other->createToken('api')->plainTextToken);
+        $this->postJson($url)->assertForbidden();
+        $this->getJson('/api/admin/users')->assertForbidden();
+        $this->getJson("/api/admin/users/{$user->id}/events")->assertForbidden();
+        $this->getJson('/api/admin/users/9999/events')->assertForbidden();
+        Auth::forgetGuards();
+        $this->withToken($admin->createToken('api')->plainTextToken);
+        $this->getJson('/api/admin/login-lockouts')->assertOk()->assertJsonPath('data.0.email', $user->email);
+        $this->postJson($url)->assertOk();
+        $this->postJson($url)->assertNotFound();
+        $this->assertDatabaseCount('login_attempts', 0);
+        $this->assertFalse($user->fresh()->is_active);
+        $this->assertSame($history->count(), $user->events()->whereKey($history)->count());
+        $this->assertSame($admin->id, $user->events()->where('event_type', 'LOGIN_UNLOCKED')->sole()->performed_by);
+        $this->getJson("/api/admin/users/{$user->id}/events")->assertOk()->assertJsonPath('data.0.event', 'LOGIN_UNLOCKED');
+        Auth::forgetGuards();
+        $this->withoutToken()->postJson('/api/auth', ['email' => $user->email, 'password' => 'password'])->assertUnprocessable();
+    }
+
+    public function test_disabled_accounts_lose_session_and_token_access_and_enabling_preserves_lock(): void
+    {
+        $user = User::factory()->create();
+        $token = $user->createToken('api')->plainTextToken;
+        $this->lock($user);
+        $this->withToken($token)->getJson('/api/user')->assertOk();
+        Auth::forgetGuards();
+        $user->is_active = false;
+        $user->save();
+        $this->getJson('/api/user')->assertUnauthorized();
+        Auth::forgetGuards();
+        $this->withoutToken()->withSession([Auth::guard('web')->getName() => $user->id])
+            ->post('/logout')->assertRedirect();
+        $this->assertGuest();
+        $user->is_active = true;
+        $user->save();
+        $this->assertSame(1, LoginAttempt::locked()->count());
+        $this->assertSame(1, $user->events()->where('event_type', 'ACCOUNT_DISABLED')->count());
+        $this->assertSame(1, $user->events()->where('event_type', 'ACCOUNT_ENABLED')->count());
+    }
+
+    public function test_empty_admin_allowlist_denies_even_the_first_user(): void
+    {
+        config(['auth.login_lockout.admin_ids' => []]);
+        $user = User::factory()->create(['id' => 1]);
+        $this->withToken($user->createToken('api')->plainTextToken);
+        $this->getJson('/api/admin/users')->assertForbidden();
+        $this->getJson('/api/admin/login-lockouts')->assertForbidden();
+        $this->postJson('/api/admin/login-lockouts/1/unlock')->assertForbidden();
+    }
+
+    public function test_malformed_login_does_not_count_and_disabled_accounts_cannot_sign_in(): void
+    {
+        $user = User::factory()->create();
+        $this->postJson('/api/login', ['email' => $user->email])->assertUnprocessable();
+        $this->assertDatabaseCount('user_events', 0);
+        $user->is_active = false;
+        $user->save();
+        $correct = ['email' => $user->email, 'password' => 'password'];
+        $this->post('/login', $correct)->assertSessionHasErrors('email');
+        $this->postJson('/api/login', $correct)->assertUnprocessable();
+        $this->postJson('/api/auth', $correct)->assertUnprocessable();
+        $this->assertGuest();
+        $this->assertDatabaseCount('login_attempts', 0);
+        $this->assertDatabaseCount('personal_access_tokens', 0);
+        $this->assertSame(3, $user->events()->where('event_type', 'LOGIN_FAILED')->count());
+    }
+
+    public function test_unknown_emails_are_ip_throttled_without_creating_records(): void
+    {
+        foreach (range(1, 20) as $i) {
+            $this->postJson('/api/login', ['email' => "absent{$i}@example.com", 'password' => 'wrong'])->assertUnprocessable();
+        }
+        $this->postJson('/login', ['email' => 'unknown@example.com', 'password' => 'wrong'])->assertStatus(429);
+        foreach (['users', 'login_attempts', 'user_events', 'personal_access_tokens'] as $table) {
+            $this->assertDatabaseCount($table, 0);
+        }
+    }
+
+    public function test_admin_list_has_one_row_for_two_memberships_with_distinct_groups(): void
+    {
+        $user = User::factory()->create();
+        config(['auth.login_lockout.admin_ids' => [(string) $user->id]]);
+        foreach ([1 => 'Admin', 2 => 'Member'] as $id => $code) {
+            DB::table('application')->insert(['application_id' => $id, 'name' => $code, 'url' => "https://app{$id}.example.com", 'status' => 1]);
+            DB::table('user_group')->insert(['user_group_id' => $id, 'code' => $code]);
+            Member::create(['user_id' => $user->id, 'application_id' => $id, 'user_group_id' => $id]);
+        }
+        $this->withToken($user->createToken('api')->plainTextToken)->getJson('/api/admin/users')
+            ->assertOk()->assertJsonCount(1, 'data')->assertJsonCount(2, 'data.0.user.memberships')
+            ->assertJsonPath('data.0.attempt.failed_attempts', 0)->assertJsonPath('data.0.status', 'Active')
+            ->assertJsonPath('data.0.user.memberships.1.group', 'Member');
+    }
+
+    public function test_deleting_a_locked_user_removes_only_their_login_attempt_and_preserves_event_ids(): void
+    {
+        $user = User::factory()->create();
+        $attempt = $this->lock($user);
+        $other = User::factory()->create();
+        $this->postJson('/api/login', ['email' => $other->email, 'password' => 'wrong'])->assertUnprocessable();
+
+        $history = $user->events()->get(['id', 'user_id', 'performed_by'])->toArray();
+        $this->assertCount(6, $history);
+        $this->assertDatabaseHas('login_attempts', ['id' => $attempt->id, 'user_id' => $user->id]);
+
+        $user->delete();
+
+        $this->assertModelMissing($user);
+        $this->assertDatabaseMissing('login_attempts', ['user_id' => $user->id]);
+        $this->assertDatabaseHas('login_attempts', ['user_id' => $other->id, 'failed_attempts' => 1]);
+        foreach ($history as $event) {
+            $this->assertDatabaseHas('user_events', $event);
+        }
+    }
+
+    public function test_unlock_requires_a_fresh_login_and_deletion_preserves_user_and_admin_ids(): void
+    {
+        $admin = User::factory()->create();
+        config(['auth.login_lockout.admin_ids' => [(string) $admin->id]]);
+        $user = User::factory()->create();
+        $attempt = $this->lock($user);
+        $this->withToken($admin->createToken('api')->plainTextToken)
+            ->postJson("/api/admin/login-lockouts/{$attempt->id}/unlock")->assertOk();
+        $this->assertSame(0, $user->tokens()->count());
+        Auth::forgetGuards();
+        $this->withoutToken()->postJson('/api/auth', ['email' => $user->email, 'password' => 'password'])->assertOk();
+        $this->assertSame(1, $user->tokens()->count());
+        $user->delete();
+        $admin->delete();
+
+        $this->assertSame(8, UserEvent::where('user_id', $user->id)->count());
+        $this->assertDatabaseHas('user_events', [
+            'event_type' => 'LOGIN_SUCCESS', 'user_id' => $user->id, 'performed_by' => $user->id,
+        ]);
+        $this->assertDatabaseHas('user_events', [
+            'event_type' => 'LOGIN_UNLOCKED', 'user_id' => $user->id, 'performed_by' => $admin->id,
+        ]);
+    }
+
+    public function test_origin_labels_events_without_partitioning_failures(): void
+    {
+        $user = User::factory()->create();
+        foreach ([1, 2] as $id) {
+            $origin = "https://app{$id}.example.com";
+            DB::table('application')->insert(['application_id' => $id, 'name' => "App $id", 'url' => $origin, 'status' => 1]);
+            $this->withHeader('Origin', $origin)->postJson('/api/auth', [
+                'email' => $user->email, 'password' => 'private-test-value',
+            ])->assertUnprocessable();
+            $this->assertDatabaseHas('user_events', ['application_id' => $id, 'origin' => $origin, 'is_mobile' => null]);
+        }
+        $this->assertSame(2, LoginAttempt::sole()->failed_attempts);
+        $this->assertStringNotContainsString('private-test-value', UserEvent::all()->toJson());
+    }
+}

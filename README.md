@@ -1,46 +1,38 @@
-# Feature request backend
+# FeatureRequest backend
 
-Solely backend endpoint with Sanctum authentication that returns token.
+FeatureRequest helps users submit ideas, discuss suggestions and vote on features. This repository contains the backend for the application.
 
-## Run locally
+## Getting started
 
-Install dependencies, configure a local MySQL database in `.env`, and run migrations:
+Contact the project maintainers for development access and setup instructions. Use fictional data in examples and bug reports.
 
-```bash
-composer install
-test -f .env || cp .env.example .env
-php artisan key:generate
-php artisan migrate
-```
+## Account help
 
-Start the Laravel development server on port 8000:
-
-```bash
-php artisan serve
-```
-
-Keep that command running, then use the endpoints below at `http://127.0.0.1:8000`.
-
-## create and test login endpoints in postman
-
-POST `http://127.0.0.1:8000/api/register`
-body: `{ "name": "Sec", "email": "sec@here.now", "password": "...", "password_confirmation": "..." }`
-
-Then:
-POST `http://127.0.0.1:8000/api/auth`
-body: `{ "email": "sec@here.now", "password": "..." }`
-
-## endpoints
-
-### add suggestion
-POST suggestion
-
-### admin area
-GET ideas top 10 by most voted
+See [Account access and privacy](docs/authentication.md) for guidance on sign-in issues and reporting concerns.
 
 ### TODO
 - [x] Add localisation identifiers to api response messages (where necessary)
-- [ ] Send email to admins on locked users
-- [ ] Develop user lock out
+- [ ] Show notification on frontend as new event (?) locked user (no email)
+- [ ] Delete user activity after 6 months
 
 
+#### User admin
+- [x] Track failed passwords across /login, /api/login and /api/auth.
+- [x] Lock on failure five and return HTTP 429 for a correct password while locked.
+- [x] Allow authorised admins to view and manually clear lockouts.
+- [x] Test login lockouts and admin permissions.
+- [x] Write the frontend prompt for the lockout message.
+- [ ] Always offer an optional contact form after clicking assistance, regardless of the backend assessment. Otherwise, different responses could reveal whether an email address exists in your database.
+
+#### Contacting admin for unlock
+Bot protection without CAPTCHA
+- [ ] Special id to recognize users that were logged in before
+- [ ] Get email and only allow users to send email who have valid email
+- [ ] Minimum 50 characters for additional messages.
+- [ ] Maximum 1,000 characters.
+- [ ] Hidden honeypot field that genuine users never fill in.
+- [ ] CSRF protection.
+- [ ] Server-side submission timing checks.
+- [ ] Rate limiting per IP and account.
+- [ ] Duplicate message detection.
+- [ ] One pending assistance request per account.

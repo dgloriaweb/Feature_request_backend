@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\EntryResource;
 use App\Models\Entry;
 use App\Models\Member;
+use App\Models\UserEvent;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\JsonResponse;
@@ -44,13 +45,17 @@ class CreateEntryController extends Controller
             'teacher_instrument' => ['sometimes', 'nullable', 'string', 'max:255'],
         ]);
 
-        $entry = DB::transaction(function () use ($validated_data, $application_id, $member): Entry {
-            return Entry::query()->create([
+        $entry = DB::transaction(function () use ($validated_data, $application_id, $member, $request): Entry {
+            $entry = Entry::query()->create([
                 ...$validated_data,
                 'user_group_id' => $member->user_group_id,
                 'member_id' => $member->member_id,
                 'application_id' => $application_id,
             ]);
+            UserEvent::record($request->user(), 'ENTRY_ADDED', actor: $member->user_id,
+                application: $application_id, details: 'Entry #'.$entry->getKey());
+
+            return $entry;
         });
 
         return new EntryResource($entry->load([

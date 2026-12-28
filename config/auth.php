@@ -2,6 +2,8 @@
 
 use App\Models\User;
 
+$lockoutAdmins = env('LOGIN_LOCKOUT_ADMIN_IDS', '');
+
 return [
 
     /*
@@ -18,6 +20,12 @@ return [
     'defaults' => [
         'guard' => env('AUTH_GUARD', 'web'),
         'passwords' => env('AUTH_PASSWORD_BROKER', 'users'),
+    ],
+
+    'login_lockout' => [
+        'admin_ids' => is_string($lockoutAdmins)
+            ? array_filter(array_map('trim', explode(',', $lockoutAdmins)), 'ctype_digit')
+            : [],
     ],
 
     /*
@@ -63,7 +71,7 @@ return [
 
     'providers' => [
         'users' => [
-            'driver' => 'eloquent',
+            'driver' => 'account-users',
             'model' => env('AUTH_MODEL', User::class),
         ],
 

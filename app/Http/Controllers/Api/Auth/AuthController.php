@@ -3,11 +3,8 @@
 namespace App\Http\Controllers\Api\Auth;
 
 use App\Http\Controllers\Controller;
-use App\Models\User;
+use App\Http\Requests\Auth\LoginRequest;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Hash;
-use Illuminate\Validation\ValidationException;
 use Knuckles\Scribe\Attributes\BodyParam;
 use Knuckles\Scribe\Attributes\Endpoint;
 use Knuckles\Scribe\Attributes\Group;
@@ -28,28 +25,13 @@ class AuthController extends Controller
         ],
         'token' => '1|{token}',
     ], status: 200)]
-    public function __invoke(Request $request): JsonResponse
+    #[Response([
+        'success' => false,
+        'code' => 'login_locked',
+        'message' => 'Too many failed login attempts. Please contact an administrator.',
+    ], status: 429)]
+    public function __invoke(LoginRequest $request): JsonResponse
     {
-        $validated_data = $request->validate([
-            'email' => ['required', 'string', 'email'],
-            'password' => ['required', 'string'],
-        ]);
-
-        $user = User::query()->where('email', $validated_data['email'])->first();
-
-        if (!$user || !Hash::check($validated_data['password'], $user->password)) {
-            throw ValidationException::withMessages([
-                'email' => ['The provided credentials are incorrect.'],
-            ]);
-        }
-
-        $token = $user->createToken('api')->plainTextToken;
-
-        return response()->json([
-            'success' => true,
-            'user' => $user,
-            'token' => $token,
-        ]);
+        return response()->json($request->authenticateForToken());
     }
 }
-

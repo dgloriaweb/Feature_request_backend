@@ -2,9 +2,18 @@
 
 namespace App\Providers;
 
+use App\Auth\AccountUserProvider;
+use App\Models\User;
+use App\Models\UserEvent;
 use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
+use Laravel\Sanctum\Sanctum;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -21,6 +30,28 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Auth::provider('account-users', fn ($app, $config) => new AccountUserProvider($app['hash'], $config['model']));
+        Sanctum::authenticateAccessTokensUsing(fn ($token, bool $valid) => $valid && $token->tokenable?->is_active);
+
+        RateLimiter::for('password-login', fn (Request $request) => Limit::perMinute(20)->by($request->ip()));
+
+        User::updated(function (User $user) {
+            // Password login can upgrade a hash without changing the password.
+            if ($user->wasChanged('password') && ! request()->is('login', 'api/login', 'api/auth')) {
+                UserEvent::record($user, 'PASSWORD_CHANGED', actor: Auth::id());
+            }
+            if ($user->wasChanged('is_active')) {
+                UserEvent::record($user, $user->is_active ? 'ACCOUNT_ENABLED' : 'ACCOUNT_DISABLED', actor: Auth::id());
+            }
+            if ($user->wasChanged(['name', 'email'])) {
+                UserEvent::record($user, 'UPDATE', actor: Auth::id());
+            }
+        });
+
+        Gate::define('manage-login-lockouts', function (User $user): bool {
+            return $user->is_active && in_array((string) $user->getKey(), config('auth.login_lockout.admin_ids'), true);
+        });
+
         if (empty(config('cors.allowed_origins')) && empty(config('cors.allowed_origins_patterns'))) {
             Log::error(
                 'No CORS origins are configured. Set CORS_ALLOWED_ORIGINS or '

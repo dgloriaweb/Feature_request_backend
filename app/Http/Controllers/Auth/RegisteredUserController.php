@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Models\Member;
 use App\Models\User;
+use App\Models\UserEvent;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -43,6 +44,8 @@ class RegisteredUserController extends Controller
                 'application_id' => $validated['application_id'],
                 'user_group_id' => 4,
             ]);
+
+            UserEvent::record($user, 'CREATE', actor: $user->id, application: (int) $validated['application_id']);
 
             return $user;
         });

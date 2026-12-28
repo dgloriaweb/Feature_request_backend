@@ -7,8 +7,9 @@ use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
 
@@ -18,6 +19,27 @@ class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, Notifiable;
+
+    protected $attributes = ['is_active' => true];
+
+    protected static function booted(): void
+    {
+        static::deleted(function (User $user): void {
+            if (! $user->exists) {
+                $user->loginAttempt()->delete();
+            }
+        });
+    }
+
+    public function loginAttempt(): HasOne
+    {
+        return $this->hasOne(LoginAttempt::class);
+    }
+
+    public function events(): HasMany
+    {
+        return $this->hasMany(UserEvent::class)->latest()->orderByDesc('id');
+    }
 
     public function members(): HasMany
     {
@@ -32,6 +54,7 @@ class User extends Authenticatable
     protected function casts(): array
     {
         return [
+            'is_active' => 'boolean',
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
         ];

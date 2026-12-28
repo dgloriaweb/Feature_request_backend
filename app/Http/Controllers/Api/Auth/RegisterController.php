@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\Auth;
 use App\Http\Controllers\Controller;
 use App\Models\Member;
 use App\Models\User;
+use App\Models\UserEvent;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -55,6 +56,8 @@ class RegisterController extends Controller
                 'application_id' => $validated_data['application_id'],
                 'user_group_id' => 4,
             ]);
+
+            UserEvent::record($user, 'CREATE', actor: $user->id, application: (int) $validated_data['application_id']);
 
             return [$user, $user->createToken('api')->plainTextToken];
         });
