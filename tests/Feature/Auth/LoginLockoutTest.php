@@ -16,12 +16,21 @@ class LoginLockoutTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        config(['auth.login_lockout.max_attempts' => 5]);
+    }
+
     private function lock(User $user): LoginAttempt
     {
         foreach (['/login', '/login', '/login', '/api/login', '/api/login'] as $index => $route) {
             $wrong = ['email' => strtoupper($user->email), 'password' => 'wrong'];
             if ($route === '/login') {
                 $this->post($route, $wrong)->assertSessionHasErrors('email');
+            } elseif ($index === 4) {
+                $this->postJson($route, $wrong)->assertStatus(429)->assertJsonPath('code', 'login_locked');
             } else {
                 $this->postJson($route, $wrong)->assertUnprocessable()->assertJsonValidationErrors('email');
             }
@@ -31,6 +40,33 @@ class LoginLockoutTest extends TestCase
         }
 
         return $attempt;
+    }
+
+    public function test_lock_is_reported_on_the_configured_failure_and_every_password_afterwards(): void
+    {
+        config(['auth.login_lockout.max_attempts' => 2]);
+        $user = User::factory()->create();
+        $wrong = ['email' => $user->email, 'password' => 'wrong'];
+
+        $this->postJson('/api/login', $wrong)->assertUnprocessable();
+        $this->postJson('/api/login', $wrong)->assertStatus(429)->assertJsonPath('code', 'login_locked');
+        $lockedAt = LoginAttempt::sole()->locked_at;
+        $this->assertNotNull($lockedAt);
+
+        $this->travel(1)->minute();
+        foreach (['/api/login', '/api/auth', '/login'] as $route) {
+            foreach (['wrong', 'password'] as $password) {
+                $this->postJson($route, ['email' => $user->email, 'password' => $password])
+                    ->assertStatus(429)->assertJsonPath('code', 'login_locked')->assertHeaderMissing('Retry-After');
+            }
+        }
+
+        $attempt = LoginAttempt::sole();
+        $this->assertSame(2, $attempt->failed_attempts);
+        $this->assertTrue($lockedAt->equalTo($attempt->locked_at));
+        $this->assertSame(1, $user->events()->where('event_type', 'LOGIN_LOCKED')->count());
+        $this->assertDatabaseCount('personal_access_tokens', 0);
+        $this->assertGuest();
     }
 
     public function test_global_fifth_failure_and_changed_ip_and_password_cannot_bypass_lock(): void

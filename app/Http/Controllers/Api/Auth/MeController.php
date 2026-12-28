@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Api\Auth;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Knuckles\Scribe\Attributes\Authenticated;
+use Knuckles\Scribe\Attributes\BodyParam;
 use Knuckles\Scribe\Attributes\Endpoint;
 use Knuckles\Scribe\Attributes\Group;
 use Knuckles\Scribe\Attributes\Response;
@@ -27,6 +29,26 @@ class MeController extends Controller
     {
         return response()->json($request->user()->only(['id', 'name']))
             ->header('Cache-Control', 'private, no-store');
+    }
+
+    #[Endpoint('Update username', 'Change the authenticated user’s display name.')]
+    #[BodyParam('name', 'string', 'Display name, up to 255 characters.', required: true, example: 'Márk Nagyi')]
+    #[BodyParam('id', 'integer', 'If provided, must match the authenticated user.', required: false, example: 2)]
+    #[Response(['id' => 2, 'name' => 'Márk Nagyi'], status: 200)]
+    public function updateName(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $validated = $request->validate([
+            'id' => ['sometimes', 'integer', Rule::in([$user->getKey()])],
+            'name' => ['required', 'string', 'max:255'],
+        ]);
+
+        $user->name = $validated['name'];
+        if ($user->isDirty('name')) {
+            $user->saveOrFail();
+        }
+
+        return $this->name($request);
     }
 }
 

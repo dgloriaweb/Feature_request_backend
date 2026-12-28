@@ -27,6 +27,9 @@ Route::post('/auth', AuthController::class)->middleware(['guest', 'throttle:pass
 
 Route::get('/user', MeController::class)->middleware('auth:sanctum');
 Route::get('/user/name', [MeController::class, 'name'])->middleware('auth:sanctum');
+Route::patch('/user/name', [MeController::class, 'updateName'])
+    ->withoutMiddleware(EnsureFrontendRequestsAreStateful::class)
+    ->middleware('auth:sanctum');
 
 Route::post('/logout', LogoutController::class)->middleware('auth:sanctum');
 

@@ -23,6 +23,9 @@ return [
     ],
 
     'login_lockout' => [
+        'max_attempts' => filter_var(env('LOGIN_MAX_ATTEMPTS'), FILTER_VALIDATE_INT, [
+            'options' => ['min_range' => 1],
+        ]),
         'admin_ids' => is_string($lockoutAdmins)
             ? array_filter(array_map('trim', explode(',', $lockoutAdmins)), 'ctype_digit')
             : [],

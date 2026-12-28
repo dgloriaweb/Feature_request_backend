@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use LogicException;
 
 class LoginRequest extends FormRequest
 {
@@ -36,13 +37,18 @@ class LoginRequest extends FormRequest
 
     private function attempt(bool $token): array
     {
+        $maxAttempts = config('auth.login_lockout.max_attempts');
+        if (! $maxAttempts) {
+            throw new LogicException('LOGIN_MAX_ATTEMPTS must be a positive integer.');
+        }
+
         $credentials = $this->validated();
         $credentials['email'] = Str::lower($credentials['email']);
         $application = Application::fromOrigin($this->header('Origin'))?->getKey();
         $guard = Auth::guard('web');
 
         // The user row exists even for simultaneous first failures. Unlock takes the same lock first.
-        $result = DB::transaction(function () use ($credentials, $guard, $application, $token) {
+        $result = DB::transaction(function () use ($credentials, $guard, $application, $token, $maxAttempts) {
             $user = User::where('email', $credentials['email'])->lockForUpdate()->first();
             if (! $user) {
                 // Spend a password hash even when there is no account.
@@ -52,24 +58,30 @@ class LoginRequest extends FormRequest
             }
 
             $attempt = $user->loginAttempt()->firstOrNew();
+            if ($attempt->locked_at) {
+                UserEvent::record($user, 'LOGIN_FAILED', $this, application: $application, details: 'Account locked');
+
+                return 'locked';
+            }
+
             $valid = $guard->getProvider()->validateCredentials($user, $credentials);
+            if (! $user->is_active) {
+                UserEvent::record($user, 'LOGIN_FAILED', $this, application: $application, details: 'Account disabled');
 
-            if (! $user->is_active || $attempt->locked_at) {
-                UserEvent::record($user, 'LOGIN_FAILED', $this, application: $application,
-                    details: $user->is_active ? 'Account locked' : 'Account disabled');
-
-                return $valid && $user->is_active ? 'locked' : null;
+                return null;
             }
 
             if (! $valid) {
                 $attempt->failed_attempts++;
-                if ($attempt->failed_attempts >= 5) {
+                if ($attempt->failed_attempts >= $maxAttempts) {
                     $attempt->locked_at = now();
                 }
                 $attempt->save();
                 UserEvent::record($user, 'LOGIN_FAILED', $this, application: $application);
                 if ($attempt->locked_at) {
                     UserEvent::record($user, 'LOGIN_LOCKED', $this, application: $application);
+
+                    return 'locked';
                 }
 
                 return null;
@@ -92,7 +104,7 @@ class LoginRequest extends FormRequest
             return [];
         });
 
-        // Commit failures before responding. Only disclose a restriction after password verification.
+        // Commit the failure count and audit events before returning an error response.
         if ($result === 'locked') {
             event(new Lockout($this));
 
