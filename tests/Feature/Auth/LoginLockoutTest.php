@@ -122,6 +122,28 @@ class LoginLockoutTest extends TestCase
         $this->assertSame(2, $user->events()->where('event_type', 'LOGIN_SUCCESS')->count());
     }
 
+    public function test_admin_users_reports_enabled_locked_and_disabled_accounts(): void
+    {
+        $admin = User::factory()->create();
+        $user = User::factory()->create();
+        $attempt = $this->lock($user);
+        config(['auth.login_lockout.admin_ids' => [(string) $admin->id]]);
+        $this->withToken($admin->createToken('api')->plainTextToken);
+
+        $this->getJson('/api/admin/users')->assertOk()
+            ->assertJsonPath('data.0.account_status', 'Enabled')
+            ->assertJsonPath('data.0.status', 'Active')
+            ->assertJsonPath('data.1.account_status', 'Locked')
+            ->assertJsonPath('data.1.status', 'Locked');
+
+        $user->is_active = false;
+        $user->save();
+        $this->getJson('/api/admin/users')->assertOk()
+            ->assertJsonPath('data.1.account_status', 'Disabled')
+            ->assertJsonPath('data.1.status', 'Disabled')
+            ->assertJsonPath('data.1.attempt.locked_at', $attempt->locked_at->toDateTimeString());
+    }
+
     public function test_unlock_is_authorised_audited_once_and_preserves_disabled_status_and_history(): void
     {
         $admin = User::factory()->create();

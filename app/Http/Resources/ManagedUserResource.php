@@ -17,6 +17,12 @@ class ManagedUserResource extends JsonResource
             'group' => $member->userGroup?->code,
         ]);
 
+        $accountStatus = match (true) {
+            ! $this->is_active => 'Disabled',
+            $this->loginAttempt?->locked_at !== null => 'Locked',
+            default => 'Enabled',
+        };
+
         return [
             'user' => [
                 'id' => $this->id,
@@ -26,7 +32,8 @@ class ManagedUserResource extends JsonResource
                 'group' => $memberships->pluck('group')->filter()->unique()->implode(', '),
                 'memberships' => $memberships,
             ],
-            'status' => $this->is_active ? 'Active' : 'Disabled',
+            'account_status' => $accountStatus,
+            'status' => $accountStatus === 'Enabled' ? 'Active' : $accountStatus,
             'attempt' => [
                 'id' => $this->loginAttempt?->id,
                 'failed_attempts' => $this->loginAttempt?->failed_attempts ?? 0,
