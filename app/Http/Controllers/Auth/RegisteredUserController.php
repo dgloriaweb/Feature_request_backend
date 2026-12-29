@@ -32,7 +32,7 @@ class RegisteredUserController extends Controller
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
         ]);
 
-        $user = DB::transaction(function () use ($validated): User {
+        $user = DB::transaction(function () use ($validated, $request): User {
             $user = User::create([
                 'name' => $validated['name'] ?? '',
                 'email' => $validated['email'],
@@ -45,7 +45,7 @@ class RegisteredUserController extends Controller
                 'user_group_id' => 4,
             ]);
 
-            UserEvent::record($user, 'CREATE', actor: $user->id, application: (int) $validated['application_id']);
+            UserEvent::record($user, 'CREATE', $request, actor: $user->id, application: (int) $validated['application_id']);
 
             return $user;
         });

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\Application;
+use App\Models\LoginAttempt;
 use App\Models\User;
 use App\Models\UserEvent;
 use Illuminate\Http\JsonResponse;
@@ -61,19 +62,21 @@ class LoginAssistanceController extends Controller
 
             $appId = $application->getKey();
             // Always assess this request. A previous caller's match cannot authorise a retry.
-            $login = $user->events()->where('event_type', 'LOGIN_SUCCESS')
-                ->where('application_id', $appId)->first();
+            $history = $user->events()->where('application_id', $appId);
+            $reference = (clone $history)->where('event_type', 'LOGIN_SUCCESS')->first()
+                ?? $history->where('event_type', 'CREATE')->first();
             $current = UserEvent::forRequest($user, 'ASSISTANCE_REQUESTED', $request, $appId);
             $details = [
                 'lockout_id' => $lockout->id,
                 'application_id' => $appId,
-                'login_event_id' => $login?->id,
-                ...$current->compareLogin($login),
+                'reference_event_id' => $reference?->id,
+                'reference_event_type' => $reference?->event_type,
+                ...$current->compareLogin($reference),
             ];
             $event = $user->events()->where('event_type', 'ASSISTANCE_REQUESTED')->reorder('id', 'desc')->first();
             if (! $lockout->assistanceDetails($event?->details)) {
                 // Keep the derived percentage out of the 255-character audit column.
-                $current->details = json_encode(Arr::except($details, 'match_percentage'), JSON_THROW_ON_ERROR);
+                $current->details = LoginAttempt::encodeAssistanceDetails(Arr::except($details, 'match_percentage'));
                 $current->save();
                 $event = $current;
             }

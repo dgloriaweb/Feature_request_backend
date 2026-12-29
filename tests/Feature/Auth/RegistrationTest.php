@@ -29,6 +29,13 @@ class RegistrationTest extends TestCase
 
     private function registration(): array
     {
+        $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.10'])->withHeaders([
+            'Origin' => 'https://example.com',
+            'User-Agent' => 'Registration browser',
+            'Accept-Language' => 'hu-HU',
+            'Sec-CH-UA-Platform' => '"Android"',
+            'Sec-CH-UA-Mobile' => '?1',
+        ]);
         DB::table('application')->insert([
             'application_id' => 1, 'name' => 'Example', 'slug' => 'example', 'url' => 'https://example.com', 'status' => 1,
         ]);
@@ -51,5 +58,11 @@ class RegistrationTest extends TestCase
         $this->assertSame('CREATE', $event->event_type);
         $this->assertSame($user->id, $event->user_id);
         $this->assertSame(1, $event->application_id);
+        $this->assertSame('https://example.com', $event->origin);
+        $this->assertSame('Registration browser', $event->user_agent);
+        $this->assertSame('hu-HU', $event->accept_language);
+        $this->assertSame('Android', $event->platform);
+        $this->assertTrue($event->is_mobile);
+        $this->assertSame('192.0.2.10', $event->ip_address);
     }
 }

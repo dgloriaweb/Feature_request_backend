@@ -44,7 +44,7 @@ class RegisterController extends Controller
             'application_id' => ['required', 'integer', Rule::exists('application', 'application_id')],
         ]);
 
-        [$user, $token] = DB::transaction(function () use ($validated_data): array {
+        [$user, $token] = DB::transaction(function () use ($validated_data, $request): array {
             $user = User::create([
                 'name' => $validated_data['name'] ?? '',
                 'email' => $validated_data['email'],
@@ -57,7 +57,7 @@ class RegisterController extends Controller
                 'user_group_id' => 4,
             ]);
 
-            UserEvent::record($user, 'CREATE', actor: $user->id, application: (int) $validated_data['application_id']);
+            UserEvent::record($user, 'CREATE', $request, actor: $user->id, application: (int) $validated_data['application_id']);
 
             return [$user, $user->createToken('api')->plainTextToken];
         });
