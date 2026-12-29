@@ -6,6 +6,10 @@ FeatureRequest helps users submit ideas, discuss suggestions and vote on feature
 
 Contact the project maintainers for development access and setup instructions. Use fictional data in examples and bug reports.
 
+### Password reset
+
+Set `FRONTEND_URL` in the backend `.env` to the frontend origin and `FRONTEND_PASSWORD_RESET_PATH` to the frontend’s `VITE_PASSWORD_RESET_PAGE` path without the token. Set `MAIL_MAILER=log` for local testing. The mail log contains live reset links, so keep it private.
+
 ## Account help
 
 See [Account access and privacy](docs/authentication.md) for guidance on sign-in issues and reporting concerns.

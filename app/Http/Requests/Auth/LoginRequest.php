@@ -84,7 +84,7 @@ class LoginRequest extends FormRequest
                     return 'locked';
                 }
 
-                return null;
+                return $maxAttempts - $attempt->failed_attempts;
             }
 
             if ($attempt->exists) {
@@ -111,12 +111,21 @@ class LoginRequest extends FormRequest
             throw new HttpResponseException(response()->json([
                 'success' => false,
                 'code' => 'login_locked',
+                'attempts_remaining' => 0,
                 'message' => 'Too many failed login attempts. Please contact an administrator.',
             ], 429));
         }
 
-        if ($result === null) {
+        if ($result === null || is_int($result)) {
             $message = $token ? 'The provided credentials are incorrect.' : __('auth.failed');
+            if ($token && is_int($result)) {
+                throw new HttpResponseException(response()->json([
+                    'message' => $message,
+                    'errors' => ['email' => [$message]],
+                    'attempts_remaining' => $result,
+                ], 422));
+            }
+
             throw ValidationException::withMessages(['email' => [$message]]);
         }
 

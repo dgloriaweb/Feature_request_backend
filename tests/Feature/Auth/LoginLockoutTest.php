@@ -48,8 +48,10 @@ class LoginLockoutTest extends TestCase
         $user = User::factory()->create();
         $wrong = ['email' => $user->email, 'password' => 'wrong'];
 
-        $this->postJson('/api/login', $wrong)->assertUnprocessable();
-        $this->postJson('/api/login', $wrong)->assertStatus(429)->assertJsonPath('code', 'login_locked');
+        $this->postJson('/api/login', $wrong)->assertUnprocessable()
+            ->assertJsonValidationErrors('email')->assertJsonPath('attempts_remaining', 1);
+        $this->postJson('/api/login', $wrong)->assertStatus(429)
+            ->assertJsonPath('code', 'login_locked')->assertJsonPath('attempts_remaining', 0);
         $lockedAt = LoginAttempt::sole()->locked_at;
         $this->assertNotNull($lockedAt);
 
@@ -105,7 +107,8 @@ class LoginLockoutTest extends TestCase
     {
         $user = User::factory()->create();
         foreach (range(1, 4) as $i) {
-            $this->postJson('/api/auth', ['email' => $user->email, 'password' => 'wrong'])->assertUnprocessable();
+            $this->postJson('/api/auth', ['email' => $user->email, 'password' => 'wrong'])
+                ->assertUnprocessable()->assertJsonPath('attempts_remaining', 5 - $i);
         }
         $credentials = ['email' => $user->email, 'password' => 'password'];
         $this->withHeader('Sec-CH-UA-Mobile', '?1')->postJson('/api/login', $credentials)
@@ -170,6 +173,26 @@ class LoginLockoutTest extends TestCase
         $this->assertSame(1, LoginAttempt::locked()->count());
         $this->assertSame(1, $user->events()->where('event_type', 'ACCOUNT_DISABLED')->count());
         $this->assertSame(1, $user->events()->where('event_type', 'ACCOUNT_ENABLED')->count());
+    }
+
+    public function test_access_checks_return_a_boolean_without_exposing_admin_data(): void
+    {
+        $this->getJson('/api/user/admin-access')->assertUnauthorized();
+        $this->head('/api/admin/users', ['Accept' => 'application/json'])->assertUnauthorized();
+
+        $user = User::factory()->create();
+        config(['auth.login_lockout.admin_ids' => []]);
+        $this->withToken($user->createToken('api')->plainTextToken);
+        $this->getJson('/api/user/admin-access')->assertOk()->assertExactJson(['success' => true, 'is_admin' => false]);
+        $this->head('/api/admin/users')->assertOk()->assertHeader('X-Is-Admin', 'false')
+            ->assertHeader('Content-Type', 'text/plain; charset=utf-8')->assertContent('');
+        $this->getJson('/api/admin/users')->assertForbidden();
+
+        config(['auth.login_lockout.admin_ids' => [(string) $user->id]]);
+        $this->getJson('/api/user/admin-access')->assertOk()->assertExactJson(['success' => true, 'is_admin' => true]);
+        $this->head('/api/admin/users')->assertOk()->assertHeader('X-Is-Admin', 'true')
+            ->assertHeader('Content-Type', 'application/json')->assertContent('');
+        $this->getJson('/api/admin/users')->assertOk();
     }
 
     public function test_empty_admin_allowlist_denies_even_the_first_user(): void

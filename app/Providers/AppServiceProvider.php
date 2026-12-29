@@ -60,7 +60,11 @@ class AppServiceProvider extends ServiceProvider
         }
 
         ResetPassword::createUrlUsing(function (object $notifiable, string $token) {
-            return config('app.frontend_url')."/password-reset/$token?email={$notifiable->getEmailForPasswordReset()}";
+            $frontend = rtrim(config()->string('app.frontend_url'), '/');
+            $path = trim(config()->string('app.frontend_password_reset_path'), '/');
+            $query = http_build_query(['email' => $notifiable->getEmailForPasswordReset()]);
+
+            return "$frontend/$path/$token?$query";
         });
     }
 }

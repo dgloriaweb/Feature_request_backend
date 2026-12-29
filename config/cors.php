@@ -38,7 +38,7 @@ return [
     // Include Authorization for Bearer-token auth.
     'allowed_headers' => ['Content-Type', 'X-Requested-With', 'Authorization', 'Accept', 'Origin'],
 
-    'exposed_headers' => [],
+    'exposed_headers' => ['X-Is-Admin'],
 
     'max_age' => 0,
 

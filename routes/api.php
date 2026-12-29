@@ -35,11 +35,16 @@ Route::patch('/user/name', [MeController::class, 'updateName'])
 
 Route::post('/logout', LogoutController::class)->middleware('auth:sanctum');
 
+Route::get('/user/admin-access', [MeController::class, 'adminAccess'])
+    ->withoutMiddleware(EnsureFrontendRequestsAreStateful::class)
+    ->middleware('auth:sanctum');
+
 Route::prefix('admin')
     ->withoutMiddleware(EnsureFrontendRequestsAreStateful::class)
     ->middleware(['auth:sanctum', 'can:manage-login-lockouts'])
     ->group(function () {
-        Route::get('/users', [UserController::class, 'index']);
+        // HEAD checks permission. The controller authorises GET before loading users.
+        Route::get('/users', [UserController::class, 'index'])->withoutMiddleware('can:manage-login-lockouts');
         Route::get('/users/{user}/events', [UserController::class, 'events'])->whereNumber('user');
         Route::get('/login-lockouts', [LoginLockoutController::class, 'index']);
         Route::post('/login-lockouts/{id}/unlock', [LoginLockoutController::class, 'unlock'])->whereNumber('id');

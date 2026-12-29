@@ -23,6 +23,16 @@ class MeController extends Controller
         return response()->json($request->user());
     }
 
+    #[Endpoint('Check administrator access')]
+    #[Response(['success' => true, 'is_admin' => false], status: 200)]
+    public function adminAccess(Request $request): JsonResponse
+    {
+        return response()->json([
+            'success' => true,
+            'is_admin' => $request->user()->can('manage-login-lockouts'),
+        ])->header('Cache-Control', 'private, no-store');
+    }
+
     #[Endpoint('Current username', 'Return the authenticated user ID and display name for the username form.')]
     #[Response(['id' => 1, 'name' => 'Test User'], status: 200)]
     public function name(Request $request): JsonResponse

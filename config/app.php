@@ -66,7 +66,9 @@ return [
     |
     */
 
-    'frontend_url' => env('FRONTEND_URL', env('APP_URL', 'http://localhost')),
+    'frontend_url' => env('FRONTEND_URL', env('APP_URL')),
+
+    'frontend_password_reset_path' => env('FRONTEND_PASSWORD_RESET_PATH'),
 
     'frontend_app_redirect' => env('FRONTEND_APP_REDIRECT'),
 
