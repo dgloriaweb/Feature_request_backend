@@ -36,6 +36,8 @@ See [Account access and privacy](docs/authentication.md) for guidance on sign-in
   - Send once per lockout. A language change alone should never trigger an alert.
 - [ ] Send a single-use, expiring unlock link.
   - Use the registered address when the similarity threshold is met. Require confirmation before unlocking.
+  - See `app/Http/Controllers/Api/Auth/LoginAssistanceController.php` in `__invoke()`. Line 24 checks the backend environment. Lines 89–92 keep production accounts locked. Lines 94–98 simulate unlocking only in local and testing environments.
+  - Keep the production assistance response generic. HTTP 202 with `{"success":true}` acknowledges the request. Only re-enable sign-in after the backend confirms the account was unlocked.
 
 #### Contacting admin for unlock
 - [ ] Configure the self-service unlock threshold in `config/auth.php`.
