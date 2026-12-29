@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\Admin\LoginLockoutController;
 use App\Http\Controllers\Api\Admin\UserController;
 use App\Http\Controllers\Api\ApplicationContextController;
 use App\Http\Controllers\Api\Auth\AuthController;
+use App\Http\Controllers\Api\Auth\LoginAssistanceController;
 use App\Http\Controllers\Api\Auth\LoginController;
 use App\Http\Controllers\Api\Auth\LogoutController;
 use App\Http\Controllers\Api\Auth\MeController;
@@ -20,6 +21,7 @@ use Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful;
 
 Route::get('/healthcheck', HealthCheckController::class);
 Route::get('/application-context', ApplicationContextController::class);
+Route::post('/login-assistance', LoginAssistanceController::class);
 
 Route::post('/register', RegisterController::class)->middleware('guest');
 Route::post('/login', LoginController::class)->middleware(['guest', 'throttle:password-login']);

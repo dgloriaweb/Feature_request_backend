@@ -30,7 +30,7 @@ class RegistrationTest extends TestCase
     private function registration(): array
     {
         DB::table('application')->insert([
-            'application_id' => 1, 'name' => 'Example', 'url' => 'https://example.com', 'status' => 1,
+            'application_id' => 1, 'name' => 'Example', 'slug' => 'example', 'url' => 'https://example.com', 'status' => 1,
         ]);
         DB::table('user_group')->insert(['user_group_id' => 4, 'code' => 'Member']);
 

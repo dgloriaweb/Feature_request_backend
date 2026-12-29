@@ -24,10 +24,23 @@ See [Account access and privacy](docs/authentication.md) for guidance on sign-in
 - [x] Write the frontend prompt for the lockout message.
 - [ ] Always offer an optional contact form after clicking assistance, regardless of the backend assessment. Otherwise, different responses could reveal whether an email address exists in your database.
 
+#### Email
+
+- [ ] Require a valid sender email address on contact forms.
+- [ ] Send one-time sign-in codes for two-factor authentication (2FA).
+- [ ] Alert owners to assistance requests from unfamiliar devices.
+  - Send once per lockout. A language change alone should never trigger an alert.
+- [ ] Send a single-use, expiring unlock link.
+  - Use the registered address when the similarity threshold is met. Require confirmation before unlocking.
+
 #### Contacting admin for unlock
+- [ ] Configure the self-service unlock threshold in `config/auth.php`.
+  - Default to 90%. All five equally weighted fields must match the latest successful login for that application (user agent, platform, mobile status, language and IP address).
+- [ ] Route other requests to administrators.
+  - Require review below the threshold or without a prior successful login. Until email verification is available, review every request.
+
 Bot protection without CAPTCHA
 - [ ] Special id to recognize users that were logged in before
-- [ ] Get email and only allow users to send email who have valid email
 - [ ] Minimum 50 characters for additional messages.
 - [ ] Maximum 1,000 characters.
 - [ ] Hidden honeypot field that genuine users never fill in.

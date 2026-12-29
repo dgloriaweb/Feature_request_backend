@@ -22,6 +22,14 @@ return [
         'passwords' => env('AUTH_PASSWORD_BROKER', 'users'),
     ],
 
+    'login_assistance' => [
+        'unlock_threshold' => 100,
+        'per_ip_per_minute' => 20,
+        'per_email_per_minute' => 5,
+        'message_min_length' => 5,
+        'message_max_length' => 255, // Must fit in user_events.details.
+    ],
+
     'login_lockout' => [
         'max_attempts' => filter_var(env('LOGIN_MAX_ATTEMPTS'), FILTER_VALIDATE_INT, [
             'options' => ['min_range' => 1],

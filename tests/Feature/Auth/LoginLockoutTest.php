@@ -215,7 +215,7 @@ class LoginLockoutTest extends TestCase
         $user = User::factory()->create();
         config(['auth.login_lockout.admin_ids' => [(string) $user->id]]);
         foreach ([1 => 'Admin', 2 => 'Member'] as $id => $code) {
-            DB::table('application')->insert(['application_id' => $id, 'name' => $code, 'url' => "https://app{$id}.example.com", 'status' => 1]);
+            DB::table('application')->insert(['application_id' => $id, 'slug' => "app$id", 'name' => $code, 'url' => "https://app{$id}.example.com", 'status' => 1]);
             DB::table('user_group')->insert(['user_group_id' => $id, 'code' => $code]);
             Member::create(['user_id' => $user->id, 'application_id' => $id, 'user_group_id' => $id]);
         }
@@ -275,7 +275,7 @@ class LoginLockoutTest extends TestCase
         $user = User::factory()->create();
         foreach ([1, 2] as $id) {
             $origin = "https://app{$id}.example.com";
-            DB::table('application')->insert(['application_id' => $id, 'name' => "App $id", 'url' => $origin, 'status' => 1]);
+            DB::table('application')->insert(['application_id' => $id, 'slug' => "app$id", 'name' => "App $id", 'url' => $origin, 'status' => 1]);
             $this->withHeader('Origin', $origin)->postJson('/api/auth', [
                 'email' => $user->email, 'password' => 'private-test-value',
             ])->assertUnprocessable();

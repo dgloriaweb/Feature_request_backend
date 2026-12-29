@@ -23,7 +23,19 @@ class LoginLockoutController extends Controller
             ->orderByDesc('locked_at')
             ->orderByDesc('login_attempts.id')
             ->join('users', 'users.id', '=', 'login_attempts.user_id')
-            ->paginate(25, ['login_attempts.id', 'user_id', 'users.email', 'failed_attempts', 'locked_at']);
+            ->select(['login_attempts.id', 'login_attempts.user_id', 'users.email', 'failed_attempts', 'locked_at'])
+            ->addSelect(['assistance' => UserEvent::select('details')
+                ->whereColumn('user_events.user_id', 'login_attempts.user_id')
+                ->where('event_type', 'ASSISTANCE_REQUESTED')
+                ->orderByDesc('id')->limit(1),
+            ])
+            ->paginate(25)
+            ->through(function (LoginAttempt $lockout) {
+                $lockout->assistance = $lockout->assistanceDetails($lockout->assistance);
+                $lockout->assistance_pending = $lockout->assistance !== null;
+
+                return $lockout;
+            });
 
         return response()->json($lockouts)->header('Cache-Control', 'private, no-store');
     }
@@ -35,8 +47,7 @@ class LoginLockoutController extends Controller
         DB::transaction(function () use ($userId, $id, $request) {
             $user = User::lockForUpdate()->findOrFail($userId);
             $attempt = $user->loginAttempt()->locked()->lockForUpdate()->findOrFail($id);
-            $attempt->delete();
-            UserEvent::record($user, 'LOGIN_UNLOCKED', $request, $request->user()->id);
+            $attempt->unlock($user, $request, $request->user()->id);
         });
 
         return response()->json(['success' => true]);
