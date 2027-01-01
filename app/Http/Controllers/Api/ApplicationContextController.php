@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Application;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -11,12 +12,17 @@ class ApplicationContextController extends Controller
 {
     public function __invoke(Request $request): JsonResponse
     {
-        $application = Application::fromOrigin($request->header('Origin'));
+        try {
+            $application = Application::fromOrigin($request->header('Origin'));
+        } catch (QueryException $exception) {
+            report($exception);
+            $application = null;
+        }
 
         if (! $application) {
             return response()->json([
-                'message' => 'The request origin is not associated with an application.',
-            ], 404);
+                'message' => 'Application error. Please contact the administrators.',
+            ], 500);
         }
 
         return response()->json([
