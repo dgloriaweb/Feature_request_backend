@@ -1,0 +1,23 @@
+{
+  "current_page": 1,
+  "data": [
+    {
+      "id": 18,
+      "user_id": 8,
+      "performed_by": 8,
+      "application_id": 1,
+      "event": "ENTRY_ADDED",
+      "date": "2026-12-10 09:30:00",
+      "details": "Entry #42",
+      "ip_address": null,
+      "origin": null,
+      "user_agent": null,
+      "accept_language": null,
+      "platform": null,
+      "is_mobile": null
+    }
+  ],
+  "per_page": 25,
+  "total": 1,
+  "last_page": 1
+}

@@ -161,7 +161,7 @@ class LoginAssistanceTest extends TestCase
             ->assertJsonPath('details.match_percentage', 100)
             ->assertJsonPath('details.ip_match', true)
             ->assertJsonPath('details.unlocked', true);
-        $this->assertDatabaseCount('login_attempts', 0);
+        $this->assertDatabaseHas('login_attempts', ['user_id' => $this->user->id, 'failed_attempts' => 0, 'locked_at' => null]);
         $this->assertDatabaseHas('user_events', ['event_type' => 'LOGIN_UNLOCKED', 'user_id' => $this->user->id]);
         $this->assistance();
         $this->assertGuest();
@@ -283,12 +283,15 @@ class LoginAssistanceTest extends TestCase
         $url = '/api/admin/login-lockouts';
         $this->getJson($url)->assertOk()->assertJsonPath('data.0.assistance_pending', true)
             ->assertJsonPath('data.0.assistance.recognised', false);
-        $this->postJson("$url/{$lock->id}/unlock")->assertOk();
+        $lockoutId = $this->getJson($url)->json('data.0.id');
+        $this->getJson('/api/admin/users')->assertJsonPath('data.0.attempt.id', $lockoutId);
+        $this->postJson("$url/$lockoutId/unlock")->assertOk();
         $this->getJson($url)->assertJsonCount(0, 'data');
         Auth::forgetGuards();
         $this->withoutToken();
         $this->lock();
         $this->withToken($token);
+        $this->postJson("$url/$lockoutId/unlock")->assertNotFound();
         $this->getJson($url)->assertJsonPath('data.0.assistance_pending', false)
             ->assertJsonPath('data.0.assistance', null);
         $this->submit();

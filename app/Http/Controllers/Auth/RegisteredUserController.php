@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Member;
 use App\Models\User;
 use App\Models\UserEvent;
+use App\Rules\PlainText;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -27,7 +28,7 @@ class RegisteredUserController extends Controller
     {
         $validated = $request->validate([
             'application_id' => ['required', 'integer', Rule::exists('application', 'application_id')],
-            'name' => ['nullable', 'string', 'max:255'],
+            'name' => ['nullable', 'string', new PlainText, 'max:255'],
             'email' => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:'.User::class],
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
         ]);

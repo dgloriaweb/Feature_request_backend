@@ -1,0 +1,56 @@
+{
+  "data": [
+    {
+      "entry_id": 42,
+      "application_id": 1,
+      "member_id": 7,
+      "type": "suggestion",
+      "title": "Save a draft",
+      "description": "Keep my draft when I leave the page.",
+      "category_id": 1,
+      "user_group_id": 3,
+      "status_id": 0,
+      "teacher_name": null,
+      "teacher_instrument": null,
+      "created_at": "2026-12-10T09:30:00.000000Z",
+      "updated_at": "2026-12-10T09:30:00.000000Z",
+      "category": {
+        "category_id": 1,
+        "code": "devs",
+        "name": "Developers",
+        "description": "App features and bugs.",
+        "application_id": 1,
+        "created_at": "2026-12-10T09:30:00.000000Z",
+        "updated_at": "2026-12-10T09:30:00.000000Z"
+      },
+      "status": {
+        "status_id": 0,
+        "code": "waiting_for_approval",
+        "label": "Ellenőrzés alatt",
+        "color": "#3B82F6",
+        "created_at": "2026-12-10T09:30:00.000000Z",
+        "updated_at": "2026-12-10T09:30:00.000000Z"
+      },
+      "user_group": {
+        "user_group_id": 3,
+        "code": "members",
+        "created_at": "2026-12-10T09:30:00.000000Z",
+        "updated_at": "2026-12-10T09:30:00.000000Z"
+      },
+      "member": {
+        "member_id": 7,
+        "user_id": 8,
+        "application_id": 1,
+        "user_group_id": 3,
+        "created_at": "2026-12-10T09:30:00.000000Z",
+        "updated_at": "2026-12-10T09:30:00.000000Z",
+        "user": {
+          "id": 8,
+          "name": "Sam"
+        }
+      },
+      "votes": [],
+      "discussions": []
+    }
+  ]
+}

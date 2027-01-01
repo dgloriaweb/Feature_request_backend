@@ -52,10 +52,26 @@ class LoginAttempt extends Model
         return $result;
     }
 
+    public function resetFailures(): void
+    {
+        $this->failed_attempts = 0;
+        $this->locked_at = null;
+        $this->saveOrFail();
+    }
+
     public function unlock(User $account, Request $request, ?int $actor): void
     {
-        $this->delete();
+        $this->resetFailures();
         UserEvent::record($account, 'LOGIN_UNLOCKED', $request, $actor);
+    }
+
+    // The counter row is reused. Each lockout has its own event ID.
+    public function scopeWithLockoutId(Builder $query): void
+    {
+        $query->addSelect(['lockout_id' => UserEvent::select('id')
+            ->whereColumn('user_events.user_id', 'login_attempts.user_id')
+            ->where('event_type', 'LOGIN_LOCKED')
+            ->latest('id')->limit(1)]);
     }
 
     public function scopeLocked(Builder $query): void

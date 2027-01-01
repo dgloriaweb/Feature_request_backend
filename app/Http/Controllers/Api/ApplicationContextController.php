@@ -10,6 +10,16 @@ use Illuminate\Http\Request;
 
 class ApplicationContextController extends Controller
 {
+    /**
+     * Resolve the current application
+     *
+     * Send the frontend origin including its scheme and port. Browsers set the Origin header automatically.
+     *
+     * @group System
+     * @header Origin http://localhost:5175
+     * @response 200 {"application_id":1}
+     * @response 500 {"message":"Application error. Please contact the administrators."}
+     */
     public function __invoke(Request $request): JsonResponse
     {
         try {

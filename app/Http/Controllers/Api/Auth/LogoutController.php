@@ -18,11 +18,9 @@ class LogoutController extends Controller
     #[Response(['success' => true], status: 200)]
     public function __invoke(Request $request): JsonResponse
     {
-        $access_token = $request->user()?->currentAccessToken();
-
-        if ($access_token) {
-            $access_token->delete();
-        }
+        $token = $request->user()->currentAccessToken();
+        $token->expires_at = now()->subSecond();
+        $token->saveOrFail();
 
         return response()->json([
             'success' => true,

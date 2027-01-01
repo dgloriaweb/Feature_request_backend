@@ -7,6 +7,7 @@ use App\Models\Application;
 use App\Models\LoginAttempt;
 use App\Models\User;
 use App\Models\UserEvent;
+use App\Rules\PlainText;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -18,7 +19,16 @@ use Knuckles\Scribe\Attributes\Group;
 #[Group('Auth')]
 class LoginAssistanceController extends Controller
 {
-    /** Request administrator help with signing in. */
+    /**
+     * Request help signing in
+     *
+     * Production acknowledges the request without disclosing account details. An optional follow-up message can be submitted for the same lockout.
+     *
+     * @bodyParam email string required Account email. Example: {{email}}
+     * @bodyParam application_id integer Application requesting help. Example: 1
+     * @bodyParam message string Optional message to the administrator. No-example
+     * @response 202 {"success":true}
+     */
     public function __invoke(Request $request): JsonResponse
     {
         $local = app()->environment('local', 'testing');
@@ -32,7 +42,7 @@ class LoginAssistanceController extends Controller
             'email' => ['required', 'string', 'email', 'max:255'],
             'application_id' => ['sometimes', 'integer', 'min:1', 'max:4294967295'],
             'message' => [
-                'sometimes', 'required', 'string',
+                'sometimes', 'required', 'string', new PlainText,
                 'min:'.config('auth.login_assistance.message_min_length'),
                 'max:'.config('auth.login_assistance.message_max_length'),
             ],
@@ -73,7 +83,7 @@ class LoginAssistanceController extends Controller
                 'reference_event_type' => $reference?->event_type,
                 ...$current->compareLogin($reference),
             ];
-            $event = $user->events()->where('event_type', 'ASSISTANCE_REQUESTED')->reorder('id', 'desc')->first();
+            $event = $user->events()->whereIn('event_type', ['LOGIN_LOCKED', 'ASSISTANCE_REQUESTED'])->reorder('id', 'desc')->first();
             if (! $lockout->assistanceDetails($event?->details)) {
                 // Keep the derived percentage out of the 255-character audit column.
                 $current->details = LoginAttempt::encodeAssistanceDetails(Arr::except($details, 'match_percentage'));

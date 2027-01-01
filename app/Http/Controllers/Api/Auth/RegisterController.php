@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Member;
 use App\Models\User;
 use App\Models\UserEvent;
+use App\Rules\PlainText;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -38,7 +39,7 @@ class RegisterController extends Controller
     public function __invoke(Request $request): JsonResponse
     {
         $validated_data = $request->validate([
-            'name' => ['nullable', 'string', 'max:255'],
+            'name' => ['nullable', 'string', new PlainText, 'max:255'],
             'email' => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:'.User::class],
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
             'application_id' => ['required', 'integer', Rule::exists('application', 'application_id')],
@@ -64,7 +65,7 @@ class RegisterController extends Controller
 
         return response()->json([
             'success' => true,
-            'user' => $user,
+            'user' => $user->only(['id', 'name', 'email']),
             'token' => $token,
         ], 201);
     }

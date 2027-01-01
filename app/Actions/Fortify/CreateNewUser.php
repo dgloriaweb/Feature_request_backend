@@ -4,6 +4,7 @@ namespace App\Actions\Fortify;
 
 use App\Models\User;
 use App\Models\Member;
+use App\Rules\PlainText;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
@@ -26,7 +27,7 @@ class CreateNewUser implements CreatesNewUsers
     {
         $validated = Validator::make($input, [
             'application_id' => ['required', 'integer', Rule::exists('application', 'application_id')],
-            'name' => ['nullable', 'string', 'max:255'],
+            'name' => ['nullable', 'string', new PlainText, 'max:255'],
             'email' => [
                 'required',
                 'string',

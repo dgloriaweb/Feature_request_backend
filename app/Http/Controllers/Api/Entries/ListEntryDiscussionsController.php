@@ -8,6 +8,13 @@ use Illuminate\Http\JsonResponse;
 
 class ListEntryDiscussionsController extends Controller
 {
+    /**
+     * Read a discussion
+     *
+     * @group Feedback
+     * @urlParam entry_entry_id integer required Entry ID from the feedback list. Example: 42
+     * @responseFile docs/examples/discussions.json
+     */
     public function __invoke(Entry $entry): JsonResponse
     {
         $discussions = $entry->discussions()

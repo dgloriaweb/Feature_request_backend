@@ -10,6 +10,13 @@ use Illuminate\Validation\Rule;
 
 class ListCategoriesController extends Controller
 {
+    /**
+     * List application categories
+     *
+     * @group Reference data
+     * @queryParam application_id integer required Application from the context endpoint. Example: 1
+     * @responseFile docs/examples/categories.json
+     */
     public function __invoke(Request $request): JsonResponse
     {
         $validated = $request->validate([

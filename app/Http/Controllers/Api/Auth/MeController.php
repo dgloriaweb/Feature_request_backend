@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Rules\PlainText;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -20,7 +21,7 @@ class MeController extends Controller
     #[Response(['id' => 1, 'name' => 'Test User', 'email' => 'test.user@example.com'], status: 200)]
     public function __invoke(Request $request): JsonResponse
     {
-        return response()->json($request->user());
+        return response()->json($request->user()->only(['id', 'name', 'email']));
     }
 
     #[Endpoint('Check administrator access')]
@@ -29,7 +30,7 @@ class MeController extends Controller
     {
         return response()->json([
             'success' => true,
-            'is_admin' => $request->user()->can('manage-login-lockouts'),
+            'is_admin' => $request->user()->can('is-admin'),
         ])->header('Cache-Control', 'private, no-store');
     }
 
@@ -50,7 +51,7 @@ class MeController extends Controller
         $user = $request->user();
         $validated = $request->validate([
             'id' => ['sometimes', 'integer', Rule::in([$user->getKey()])],
-            'name' => ['required', 'string', 'max:255'],
+            'name' => ['required', 'string', new PlainText, 'max:255'],
         ]);
 
         $user->name = $validated['name'];

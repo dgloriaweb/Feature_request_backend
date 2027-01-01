@@ -1,0 +1,26 @@
+[
+  {
+    "user_group_id": 1,
+    "code": "superuser",
+    "created_at": "2026-12-10T09:30:00.000000Z",
+    "updated_at": "2026-12-10T09:30:00.000000Z"
+  },
+  {
+    "user_group_id": 2,
+    "code": "admins",
+    "created_at": "2026-12-10T09:30:00.000000Z",
+    "updated_at": "2026-12-10T09:30:00.000000Z"
+  },
+  {
+    "user_group_id": 3,
+    "code": "members",
+    "created_at": "2026-12-10T09:30:00.000000Z",
+    "updated_at": "2026-12-10T09:30:00.000000Z"
+  },
+  {
+    "user_group_id": 4,
+    "code": "guests",
+    "created_at": "2026-12-10T09:30:00.000000Z",
+    "updated_at": "2026-12-10T09:30:00.000000Z"
+  }
+]

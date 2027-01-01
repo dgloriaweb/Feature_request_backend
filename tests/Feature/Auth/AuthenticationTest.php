@@ -4,6 +4,7 @@ namespace Tests\Feature\Auth;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
 use Tests\TestCase;
 
 class AuthenticationTest extends TestCase
@@ -33,6 +34,20 @@ class AuthenticationTest extends TestCase
         ]);
 
         $this->assertGuest();
+    }
+
+    public function test_api_logout_expires_only_the_current_token_and_keeps_both_rows(): void
+    {
+        $user = User::factory()->create();
+        $token = $user->createToken('current')->plainTextToken;
+        $other = $user->createToken('other')->plainTextToken;
+
+        $this->withToken($token)->postJson('/api/logout')->assertOk();
+        $this->assertDatabaseCount('personal_access_tokens', 2);
+        Auth::forgetGuards();
+        $this->getJson('/api/user')->assertUnauthorized();
+        Auth::forgetGuards();
+        $this->withToken($other)->getJson('/api/user')->assertOk();
     }
 
     public function test_users_can_logout(): void

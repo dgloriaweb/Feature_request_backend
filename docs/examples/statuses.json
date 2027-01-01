@@ -1,0 +1,10 @@
+[
+  {
+    "status_id": 0,
+    "code": "waiting_for_approval",
+    "label": "Ellenőrzés alatt",
+    "color": "#3B82F6",
+    "created_at": "2026-12-10T09:30:00.000000Z",
+    "updated_at": "2026-12-10T09:30:00.000000Z"
+  }
+]

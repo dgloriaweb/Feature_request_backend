@@ -88,7 +88,7 @@ class LoginRequest extends FormRequest
             }
 
             if ($attempt->exists) {
-                $attempt->delete();
+                $attempt->resetFailures();
             }
             if (config('hashing.rehash_on_login', true)) {
                 $guard->getProvider()->rehashPasswordIfRequired($user, $credentials);
@@ -96,7 +96,7 @@ class LoginRequest extends FormRequest
             UserEvent::record($user, 'LOGIN_SUCCESS', $this, $user->id, $application);
 
             if ($token) {
-                return ['success' => true, 'user' => $user, 'token' => $user->createToken('api')->plainTextToken];
+                return ['success' => true, 'user' => $user->only(['id', 'name', 'email']), 'token' => $user->createToken('api')->plainTextToken];
             }
 
             $guard->login($user, $this->boolean('remember'));

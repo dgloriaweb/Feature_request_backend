@@ -17,6 +17,9 @@ return [
 
     'default' => env('CACHE_STORE', 'database'),
 
+    // Expiring rate limits and single-use confirmations must not remove database rows.
+    'limiter' => env('CACHE_STORE', 'database') === 'database' ? 'file' : env('CACHE_STORE'),
+
     /*
     |--------------------------------------------------------------------------
     | Cache Stores

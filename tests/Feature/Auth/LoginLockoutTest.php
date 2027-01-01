@@ -39,7 +39,7 @@ class LoginLockoutTest extends TestCase
             $this->assertSame($index === 4, $attempt->locked_at !== null);
         }
 
-        return $attempt;
+        return LoginAttempt::withLockoutId()->sole();
     }
 
     public function test_lock_is_reported_on_the_configured_failure_and_every_password_afterwards(): void
@@ -114,7 +114,7 @@ class LoginLockoutTest extends TestCase
         $this->withHeader('Sec-CH-UA-Mobile', '?1')->postJson('/api/login', $credentials)
             ->assertOk()->assertJsonStructure(['success', 'user', 'token']);
         $this->assertGuest();
-        $this->assertDatabaseCount('login_attempts', 0);
+        $this->assertDatabaseHas('login_attempts', ['user_id' => $user->id, 'failed_attempts' => 0, 'locked_at' => null]);
         $this->assertDatabaseCount('user_events', 5);
         $this->assertDatabaseHas('user_events', ['event_type' => 'LOGIN_SUCCESS', 'is_mobile' => true]);
         $this->postJson('/login', $credentials)->assertNoContent();
@@ -154,7 +154,7 @@ class LoginLockoutTest extends TestCase
         $user->is_active = false;
         $user->save();
         $history = $user->events()->pluck('id');
-        $url = "/api/admin/login-lockouts/{$attempt->id}/unlock";
+        $url = "/api/admin/login-lockouts/{$attempt->lockout_id}/unlock";
         $this->postJson($url)->assertUnauthorized();
         Auth::forgetGuards();
         $this->withToken($other->createToken('api')->plainTextToken);
@@ -167,7 +167,7 @@ class LoginLockoutTest extends TestCase
         $this->getJson('/api/admin/login-lockouts')->assertOk()->assertJsonPath('data.0.email', $user->email);
         $this->postJson($url)->assertOk();
         $this->postJson($url)->assertNotFound();
-        $this->assertDatabaseCount('login_attempts', 0);
+        $this->assertDatabaseHas('login_attempts', ['user_id' => $user->id, 'failed_attempts' => 0, 'locked_at' => null]);
         $this->assertFalse($user->fresh()->is_active);
         $this->assertSame($history->count(), $user->events()->whereKey($history)->count());
         $this->assertSame($admin->id, $user->events()->where('event_type', 'LOGIN_UNLOCKED')->sole()->performed_by);
@@ -206,15 +206,48 @@ class LoginLockoutTest extends TestCase
         config(['auth.login_lockout.admin_ids' => []]);
         $this->withToken($user->createToken('api')->plainTextToken);
         $this->getJson('/api/user/admin-access')->assertOk()->assertExactJson(['success' => true, 'is_admin' => false]);
-        $this->head('/api/admin/users')->assertOk()->assertHeader('X-Is-Admin', 'false')
-            ->assertHeader('Content-Type', 'text/plain; charset=utf-8')->assertContent('');
+        $this->head('/api/admin/users')->assertForbidden();
         $this->getJson('/api/admin/users')->assertForbidden();
 
         config(['auth.login_lockout.admin_ids' => [(string) $user->id]]);
         $this->getJson('/api/user/admin-access')->assertOk()->assertExactJson(['success' => true, 'is_admin' => true]);
-        $this->head('/api/admin/users')->assertOk()->assertHeader('X-Is-Admin', 'true')
-            ->assertHeader('Content-Type', 'application/json')->assertContent('');
+        $this->head('/api/admin/users')->assertOk()->assertContent('');
         $this->getJson('/api/admin/users')->assertOk();
+    }
+
+    public function test_superuser_membership_grants_all_admin_endpoints_without_an_allowlist_entry(): void
+    {
+        config(['auth.login_lockout.admin_ids' => []]);
+        $subject = User::factory()->create();
+        $attempt = $this->lock($subject);
+        $user = User::factory()->create();
+        DB::table('application')->insert(['application_id' => 7, 'slug' => 'demo', 'name' => 'Demo', 'url' => 'https://demo.test', 'status' => 1]);
+        DB::table('user_group')->insert(['user_group_id' => 1, 'code' => 'superuser']);
+        Member::create(['user_id' => $user->id, 'application_id' => 7, 'user_group_id' => 1]);
+        $this->withToken($user->createToken('api')->plainTextToken);
+
+        $this->getJson('/api/user/admin-access')->assertOk()->assertJsonPath('is_admin', true);
+        $this->head('/api/admin/users')->assertOk();
+        $this->getJson('/api/admin/users')->assertOk();
+        $this->getJson("/api/admin/users/{$subject->id}/events")->assertOk();
+        $this->getJson('/api/admin/login-lockouts')->assertOk();
+        $this->postJson("/api/admin/login-lockouts/{$attempt->lockout_id}/unlock")->assertOk();
+
+        $user->is_active = false;
+        $this->assertFalse($user->can('is-admin'));
+    }
+
+    public function test_superuser_access_requires_both_group_id_and_code_on_the_same_membership(): void
+    {
+        config(['auth.login_lockout.admin_ids' => []]);
+        $user = User::factory()->create();
+        foreach ([1 => 'guests', 2 => 'superuser'] as $id => $code) {
+            DB::table('application')->insert(['application_id' => $id, 'slug' => "app$id", 'name' => $code, 'url' => "https://app$id.test", 'status' => 1]);
+            DB::table('user_group')->insert(['user_group_id' => $id, 'code' => $code]);
+            Member::create(['user_id' => $user->id, 'application_id' => $id, 'user_group_id' => $id]);
+        }
+
+        $this->assertFalse($user->can('is-admin'));
     }
 
     public function test_empty_admin_allowlist_denies_even_the_first_user(): void
@@ -298,7 +331,7 @@ class LoginLockoutTest extends TestCase
         $user = User::factory()->create();
         $attempt = $this->lock($user);
         $this->withToken($admin->createToken('api')->plainTextToken)
-            ->postJson("/api/admin/login-lockouts/{$attempt->id}/unlock")->assertOk();
+            ->postJson("/api/admin/login-lockouts/{$attempt->lockout_id}/unlock")->assertOk();
         $this->assertSame(0, $user->tokens()->count());
         Auth::forgetGuards();
         $this->withoutToken()->postJson('/api/auth', ['email' => $user->email, 'password' => 'password'])->assertOk();

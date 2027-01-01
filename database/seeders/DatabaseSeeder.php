@@ -104,13 +104,13 @@ class DatabaseSeeder extends Seeder
             return;
         }
 
-        DB::table('member')->insertOrIgnore([
+        DB::table('member')->upsert([
             'user_id' => 1,
             'application_id' => $applicationId,
-            'user_group_id' => 2,
+            'user_group_id' => 1,
             'created_at' => self::CREATED_AT,
             'updated_at' => '2026-12-29 11:35:31',
-        ]);
+        ], ['user_id', 'application_id'], ['user_group_id']);
     }
 
     private function seedApplication(): int

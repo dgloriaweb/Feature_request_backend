@@ -19,6 +19,8 @@ See [Account access and privacy](docs/authentication.md) for guidance on sign-in
 - [x] Add localisation identifiers to api response messages (where necessary)
 - [ ] Show notification on frontend as new event (?) locked user (no email)
 - [ ] Delete user activity after 6 months
+- [ ] Delete entries older than 6 months if 5 or 6
+- [ ] Delete entries older than 24 months by updated_date (irrelevant/outdated) unless status is > 3
 
 #### User admin
 

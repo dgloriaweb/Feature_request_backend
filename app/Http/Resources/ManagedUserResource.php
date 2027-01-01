@@ -35,7 +35,7 @@ class ManagedUserResource extends JsonResource
             'account_status' => $accountStatus,
             'status' => $accountStatus === 'Enabled' ? 'Active' : $accountStatus,
             'attempt' => [
-                'id' => $this->loginAttempt?->id,
+                'id' => $this->loginAttempt?->locked_at ? $this->loginAttempt->lockout_id : null,
                 'failed_attempts' => $this->loginAttempt?->failed_attempts ?? 0,
                 'locked_at' => $this->loginAttempt?->locked_at?->toDateTimeString(),
             ],

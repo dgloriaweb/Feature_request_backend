@@ -4,24 +4,21 @@ use Knuckles\Scribe\Config\AuthIn;
 use Knuckles\Scribe\Config\Defaults;
 use Knuckles\Scribe\Extracting\Strategies;
 
-use function Knuckles\Scribe\Config\configureStrategy;
 use function Knuckles\Scribe\Config\removeStrategies;
 
 // Only the most common configs are shown. See the https://scribe.knuckles.wtf/laravel/reference/config for all.
 
 return [
     // The HTML <title> for the generated documentation.
-    'title' => config('app.name').' API Documentation',
+    'title' => 'FeatureRequest API',
 
     // A short description of your API. Will be included in the docs webpage, Postman collection and OpenAPI spec.
-    'description' => '',
+    'description' => 'Feedback, user accounts and application memberships.',
 
     // Text to place in the "Introduction" section, right after the `description`. Markdown and HTML are supported.
     'intro_text' => <<<'INTRO'
-            This documentation aims to provide all the information you need to work with our API.
-
-            <aside>As you scroll, you'll see code examples for working with the API in different programming languages in the dark area to the right (or as part of the content on mobile).
-            You can switch the language used with the tabs at the top right (or from the nav menu at the top left on mobile).</aside>
+            Start with GET /api/application-context. Send the returned application_id when listing or submitting feedback.
+            Each request example shows the method, URL and headers separately from the JSON body.
         INTRO,
 
     // The base URL displayed in the docs.
@@ -125,7 +122,7 @@ return [
         'placeholder' => '{{auth_token}}',
 
         // Any extra authentication-related info for your users. Markdown and HTML are supported.
-        'extra_info' => 'You can retrieve your token by visiting your dashboard and clicking <b>Generate API token</b>.',
+        'extra_info' => 'Use the token returned by POST /api/login or POST /api/register. POST /api/logout expires the current token.',
     ],
 
     // Example requests for each endpoint will be shown in each of these languages.
@@ -133,8 +130,7 @@ return [
     // To add a language of your own, see https://scribe.knuckles.wtf/laravel/advanced/example-requests
     // Note: does not work for `external` docs types
     'example_languages' => [
-        'bash',
-        'javascript',
+        'json',
     ],
 
     // Generate a Postman collection (v2.1.0) in addition to HTML docs.
@@ -163,7 +159,7 @@ return [
                     'key' => 'baseUrl',
                     'type' => 'string',
                     'name' => 'string',
-                    'value' => rtrim(env('APP_URL', 'http://localhost:8083'), '/'),
+                    'value' => rtrim(env('APP_URL', 'http://localhost'), '/'),
                 ],
                 [
                     'id' => 'email',
@@ -193,7 +189,7 @@ return [
                     'script' => [
                         'type' => 'text/javascript',
                         'exec' => [
-                            'if (pm.response.code === 200 && pm.response.json().token) pm.environment.set("auth_token", pm.response.json().token);',
+                            'if ([200, 201].includes(pm.response.code) && pm.response.json().token) pm.environment.set("auth_token", pm.response.json().token);',
                         ],
                     ],
                 ],
@@ -230,7 +226,7 @@ return [
         // You can override this by listing the groups, subgroups and endpoints here in the order you want them.
         // See https://scribe.knuckles.wtf/blog/laravel-v4#easier-sorting and https://scribe.knuckles.wtf/laravel/reference/config#order for details
         // Note: does not work for `external` docs types
-        'order' => [],
+        'order' => ['System', 'Auth', 'Feedback', 'Reference data', 'Memberships', 'Administration', 'Login lockouts'],
     ],
 
     // Custom logo path. This will be used as the value of the src attribute for the <img> tag,
@@ -283,16 +279,10 @@ return [
         'bodyParameters' => [
             ...Defaults::BODY_PARAMETERS_STRATEGIES,
         ],
-        'responses' => configureStrategy(
-            Defaults::RESPONSES_STRATEGIES,
-            Strategies\Responses\ResponseCalls::withSettings(
-                only: ['GET *'],
-                // Recommended: disable debug mode in response calls to avoid error stack traces in responses
-                config: [
-                    'app.debug' => false,
-                ]
-            )
-        ),
+        // Use documented examples so generation cannot publish live responses.
+        'responses' => removeStrategies(Defaults::RESPONSES_STRATEGIES, [
+            Strategies\Responses\ResponseCalls::class,
+        ]),
         'responseFields' => [
             ...Defaults::RESPONSE_FIELDS_STRATEGIES,
         ],

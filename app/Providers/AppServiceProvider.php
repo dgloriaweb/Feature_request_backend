@@ -48,8 +48,17 @@ class AppServiceProvider extends ServiceProvider
             }
         });
 
-        Gate::define('manage-login-lockouts', function (User $user): bool {
-            return $user->is_active && in_array((string) $user->getKey(), config('auth.login_lockout.admin_ids'), true);
+        Gate::define('is-admin', function (User $user): bool {
+            if (! $user->is_active) {
+                return false;
+            }
+
+            return in_array((string) $user->getKey(), config('auth.login_lockout.admin_ids'), true)
+                || $user->members()
+                    ->whereHas('userGroup', fn ($group) => $group
+                        ->where(['user_group_id' => 1, 'code' => 'superuser'])
+                        ->orWhere(fn ($admin) => $admin->where('user_group_id', 2)->where('code', 'admins')))
+                    ->exists();
         });
 
         if (empty(config('cors.allowed_origins')) && empty(config('cors.allowed_origins_patterns'))) {

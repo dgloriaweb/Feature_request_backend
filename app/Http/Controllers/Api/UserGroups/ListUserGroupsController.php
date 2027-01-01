@@ -8,6 +8,12 @@ use Illuminate\Http\JsonResponse;
 
 class ListUserGroupsController extends Controller
 {
+    /**
+     * List user groups
+     *
+     * @group Reference data
+     * @responseFile docs/examples/user-groups.json
+     */
     public function __invoke(): JsonResponse
     {
         return response()->json(UserGroup::query()
