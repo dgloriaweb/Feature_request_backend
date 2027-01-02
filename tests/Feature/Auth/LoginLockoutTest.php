@@ -197,6 +197,29 @@ class LoginLockoutTest extends TestCase
         $this->assertSame(1, $user->events()->where('event_type', 'ACCOUNT_ENABLED')->count());
     }
 
+    public function test_admin_can_enable_a_disabled_account_without_clearing_its_lockout(): void
+    {
+        $admin = User::factory()->create();
+        $user = User::factory()->create();
+        $attempt = $this->lock($user);
+        $user->is_active = false;
+        $user->save();
+        config(['auth.login_lockout.admin_ids' => [(string) $admin->id]]);
+        $this->withToken($admin->createToken('api')->plainTextToken);
+
+        $this->postJson("/api/admin/users/{$user->id}/enable")
+            ->assertOk()
+            ->assertExactJson(['message' => 'User enabled successfully.']);
+
+        $this->assertTrue($user->fresh()->is_active);
+        $this->assertSame($attempt->locked_at->toDateTimeString(), $attempt->fresh()->locked_at->toDateTimeString());
+        $this->assertDatabaseHas('user_events', [
+            'user_id' => $user->id,
+            'performed_by' => $admin->id,
+            'event_type' => 'ACCOUNT_ENABLED',
+        ]);
+    }
+
     public function test_access_checks_return_a_boolean_without_exposing_admin_data(): void
     {
         $this->getJson('/api/user/admin-access')->assertUnauthorized();

@@ -52,4 +52,22 @@ class UserController extends Controller
 
         return response()->json($events)->header('Cache-Control', 'private, no-store');
     }
+
+    public function disable(int $user): JsonResponse
+    {
+        $subject = User::findOrFail($user, ['id', 'is_active']);
+        $subject->is_active = false;
+        $subject->save();
+
+        return response()->json(['message' => 'User disabled successfully.']);
+    }
+
+    public function enable(int $user): JsonResponse
+    {
+        $subject = User::findOrFail($user, ['id', 'is_active']);
+        $subject->is_active = true;
+        $subject->save();
+
+        return response()->json(['message' => 'User enabled successfully.']);
+    }
 }

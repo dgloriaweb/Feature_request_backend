@@ -22,6 +22,8 @@ return [
         'passwords' => env('AUTH_PASSWORD_BROKER', 'users'),
     ],
 
+    'admin_revocation_group' => env('ADMIN_REVOCATION_GROUP', 'guests'),
+
     'login_assistance' => [
         'unlock_threshold' => 100,
         'per_ip_per_minute' => 20,
