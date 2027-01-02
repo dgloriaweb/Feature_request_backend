@@ -127,10 +127,15 @@ class LoginLockoutTest extends TestCase
         $admin = User::factory()->create();
         $user = User::factory()->create();
         $attempt = $this->lock($user);
+        DB::table('application')->insert([
+            'application_id' => 2, 'name' => 'App 2', 'slug' => 'app2', 'url' => 'https://app2.test', 'status' => 1,
+        ]);
+        $admin->members()->create(['application_id' => 2, 'user_group_id' => 3]);
+        $user->members()->create(['application_id' => 2, 'user_group_id' => 3]);
         config(['auth.login_lockout.admin_ids' => [(string) $admin->id]]);
         $this->withToken($admin->createToken('api')->plainTextToken);
 
-        $this->getJson('/api/admin/users')->assertOk()
+        $this->getJson('/api/admin/users?application_id=2')->assertOk()
             ->assertJsonPath('data.0.account_status', 'Enabled')
             ->assertJsonPath('data.0.status', 'Active')
             ->assertJsonPath('data.1.account_status', 'Locked')
@@ -138,10 +143,36 @@ class LoginLockoutTest extends TestCase
 
         $user->is_active = false;
         $user->save();
-        $this->getJson('/api/admin/users')->assertOk()
+        $this->getJson('/api/admin/users?application_id=2')->assertOk()
             ->assertJsonPath('data.1.account_status', 'Disabled')
             ->assertJsonPath('data.1.status', 'Disabled')
             ->assertJsonPath('data.1.attempt.locked_at', $attempt->locked_at->toDateTimeString());
+    }
+
+    public function test_admin_users_only_returns_members_of_the_requested_application(): void
+    {
+        $admin = User::factory()->create();
+        $appTwoUser = User::factory()->create();
+        $appOneUser = User::factory()->create();
+        $multiAppUser = User::factory()->create();
+        DB::table('application')->insert([
+            ['application_id' => 1, 'name' => 'App 1', 'slug' => 'app1', 'url' => 'https://app1.test', 'status' => 1],
+            ['application_id' => 2, 'name' => 'App 2', 'slug' => 'app2', 'url' => 'https://app2.test', 'status' => 1],
+        ]);
+        $appTwoUser->members()->create(['application_id' => 2, 'user_group_id' => 3]);
+        $appOneUser->members()->create(['application_id' => 1, 'user_group_id' => 3]);
+        $multiAppUser->members()->create(['application_id' => 1, 'user_group_id' => 3]);
+        $multiAppUser->members()->create(['application_id' => 2, 'user_group_id' => 3]);
+        config(['auth.login_lockout.admin_ids' => [(string) $admin->id]]);
+        $this->withToken($admin->createToken('api')->plainTextToken);
+
+        $data = $this->getJson('/api/admin/users?application_id=2')->assertOk()
+            ->assertJsonCount(2, 'data')
+            ->json('data');
+
+        $this->assertSame([$appTwoUser->id, $multiAppUser->id], array_column(array_column($data, 'user'), 'id'));
+        $this->assertSame([2], $data[0]['user']['apps']);
+        $this->assertSame([2], $data[1]['user']['apps']);
     }
 
     public function test_unlock_is_authorised_audited_once_and_preserves_disabled_status_and_history(): void
@@ -149,12 +180,16 @@ class LoginLockoutTest extends TestCase
         $admin = User::factory()->create();
         $user = User::factory()->create();
         $other = User::factory()->create();
+        DB::table('application')->insert([
+            'application_id' => 1, 'name' => 'App 1', 'slug' => 'app1', 'url' => 'https://app1.test', 'status' => 1,
+        ]);
+        $user->members()->create(['application_id' => 1, 'user_group_id' => 3]);
         config(['auth.login_lockout.admin_ids' => [(string) $admin->id]]);
         $attempt = $this->lock($user);
         $user->is_active = false;
         $user->save();
         $history = $user->events()->pluck('id');
-        $url = "/api/admin/login-lockouts/{$attempt->lockout_id}/unlock";
+        $url = "/api/admin/login-lockouts/{$attempt->lockout_id}/unlock?application_id=1";
         $this->postJson($url)->assertUnauthorized();
         Auth::forgetGuards();
         $this->withToken($other->createToken('api')->plainTextToken);
@@ -164,14 +199,14 @@ class LoginLockoutTest extends TestCase
         $this->getJson('/api/admin/users/9999/events')->assertForbidden();
         Auth::forgetGuards();
         $this->withToken($admin->createToken('api')->plainTextToken);
-        $this->getJson('/api/admin/login-lockouts')->assertOk()->assertJsonPath('data.0.email', $user->email);
+        $this->getJson('/api/admin/login-lockouts?application_id=1')->assertOk()->assertJsonPath('data.0.email', $user->email);
         $this->postJson($url)->assertOk();
         $this->postJson($url)->assertNotFound();
         $this->assertDatabaseHas('login_attempts', ['user_id' => $user->id, 'failed_attempts' => 0, 'locked_at' => null]);
         $this->assertFalse($user->fresh()->is_active);
         $this->assertSame($history->count(), $user->events()->whereKey($history)->count());
         $this->assertSame($admin->id, $user->events()->where('event_type', 'LOGIN_UNLOCKED')->sole()->performed_by);
-        $this->getJson("/api/admin/users/{$user->id}/events")->assertOk()->assertJsonPath('data.0.event', 'LOGIN_UNLOCKED');
+        $this->getJson("/api/admin/users/{$user->id}/events?application_id=1")->assertOk()->assertJsonPath('data.0.event', 'LOGIN_UNLOCKED');
         Auth::forgetGuards();
         $this->withoutToken()->postJson('/api/auth', ['email' => $user->email, 'password' => 'password'])->assertUnprocessable();
     }
@@ -225,17 +260,66 @@ class LoginLockoutTest extends TestCase
         $this->getJson('/api/user/admin-access')->assertUnauthorized();
         $this->head('/api/admin/users', ['Accept' => 'application/json'])->assertUnauthorized();
 
+        DB::table('application')->insert([
+            'application_id' => 1, 'name' => 'App 1', 'slug' => 'app1', 'url' => 'https://app1.test', 'status' => 1,
+        ]);
         $user = User::factory()->create();
         config(['auth.login_lockout.admin_ids' => []]);
         $this->withToken($user->createToken('api')->plainTextToken);
-        $this->getJson('/api/user/admin-access')->assertOk()->assertExactJson(['success' => true, 'is_admin' => false]);
-        $this->head('/api/admin/users')->assertForbidden();
-        $this->getJson('/api/admin/users')->assertForbidden();
+        $this->getJson('/api/user/admin-access?application_id=1')->assertOk()->assertExactJson(['success' => true, 'is_admin' => false]);
+        $this->head('/api/admin/users?application_id=1')->assertForbidden();
+        $this->getJson('/api/admin/users?application_id=1')->assertForbidden();
 
         config(['auth.login_lockout.admin_ids' => [(string) $user->id]]);
-        $this->getJson('/api/user/admin-access')->assertOk()->assertExactJson(['success' => true, 'is_admin' => true]);
-        $this->head('/api/admin/users')->assertOk()->assertContent('');
-        $this->getJson('/api/admin/users')->assertOk();
+        $this->getJson('/api/user/admin-access?application_id=1')->assertOk()->assertExactJson(['success' => true, 'is_admin' => true]);
+        $this->head('/api/admin/users?application_id=1')->assertOk()->assertContent('');
+        $this->getJson('/api/admin/users?application_id=1')->assertOk();
+    }
+
+    public function test_app_admin_cannot_list_users_from_another_application(): void
+    {
+        config(['auth.login_lockout.admin_ids' => []]);
+        DB::table('application')->insert([
+            ['application_id' => 1, 'name' => 'App 1', 'slug' => 'app1', 'url' => 'https://app1.test', 'status' => 1],
+            ['application_id' => 2, 'name' => 'App 2', 'slug' => 'app2', 'url' => 'https://app2.test', 'status' => 1],
+        ]);
+        DB::table('user_group')->insert([
+            ['user_group_id' => 2, 'code' => 'admins'],
+            ['user_group_id' => 3, 'code' => 'members'],
+        ]);
+        $admin = User::factory()->create();
+        $target = User::factory()->create();
+        $admin->members()->create(['application_id' => 1, 'user_group_id' => 2]);
+        $target->members()->create(['application_id' => 2, 'user_group_id' => 3]);
+        $this->withToken($admin->createToken('api')->plainTextToken);
+
+        $this->getJson('/api/user/admin-access?application_id=1')->assertOk()->assertJsonPath('is_admin', true);
+        $this->getJson('/api/user/admin-access?application_id=2')->assertOk()->assertJsonPath('is_admin', false);
+        $this->getJson('/api/admin/users?application_id=2')->assertForbidden();
+    }
+
+    public function test_app_admin_cannot_view_or_unlock_lockouts_from_another_application(): void
+    {
+        config(['auth.login_lockout.admin_ids' => []]);
+        DB::table('application')->insert([
+            ['application_id' => 1, 'name' => 'App 1', 'slug' => 'app1', 'url' => 'https://app1.test', 'status' => 1],
+            ['application_id' => 2, 'name' => 'App 2', 'slug' => 'app2', 'url' => 'https://app2.test', 'status' => 1],
+        ]);
+        DB::table('user_group')->insert([
+            ['user_group_id' => 2, 'code' => 'admins'],
+            ['user_group_id' => 3, 'code' => 'members'],
+        ]);
+        $admin = User::factory()->create();
+        $user = User::factory()->create();
+        $admin->members()->create(['application_id' => 1, 'user_group_id' => 2]);
+        $user->members()->create(['application_id' => 2, 'user_group_id' => 3]);
+        $attempt = $this->lock($user);
+        $this->withToken($admin->createToken('api')->plainTextToken);
+
+        $this->getJson('/api/admin/login-lockouts?application_id=1')->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson('/api/admin/login-lockouts?application_id=2')->assertForbidden();
+        $this->postJson("/api/admin/login-lockouts/{$attempt->lockout_id}/unlock?application_id=2")->assertForbidden();
+        $this->assertTrue(LoginAttempt::locked()->exists());
     }
 
     public function test_superuser_membership_grants_all_admin_endpoints_without_an_allowlist_entry(): void
@@ -247,14 +331,15 @@ class LoginLockoutTest extends TestCase
         DB::table('application')->insert(['application_id' => 7, 'slug' => 'demo', 'name' => 'Demo', 'url' => 'https://demo.test', 'status' => 1]);
         DB::table('user_group')->insert(['user_group_id' => 1, 'code' => 'superuser']);
         Member::create(['user_id' => $user->id, 'application_id' => 7, 'user_group_id' => 1]);
+        $subject->members()->create(['application_id' => 7, 'user_group_id' => 3]);
         $this->withToken($user->createToken('api')->plainTextToken);
 
-        $this->getJson('/api/user/admin-access')->assertOk()->assertJsonPath('is_admin', true);
-        $this->head('/api/admin/users')->assertOk();
-        $this->getJson('/api/admin/users')->assertOk();
-        $this->getJson("/api/admin/users/{$subject->id}/events")->assertOk();
-        $this->getJson('/api/admin/login-lockouts')->assertOk();
-        $this->postJson("/api/admin/login-lockouts/{$attempt->lockout_id}/unlock")->assertOk();
+        $this->getJson('/api/user/admin-access?application_id=7')->assertOk()->assertJsonPath('is_admin', true);
+        $this->head('/api/admin/users?application_id=7')->assertOk();
+        $this->getJson('/api/admin/users?application_id=7')->assertOk();
+        $this->getJson("/api/admin/users/{$subject->id}/events?application_id=7")->assertOk();
+        $this->getJson('/api/admin/login-lockouts?application_id=7')->assertOk();
+        $this->postJson("/api/admin/login-lockouts/{$attempt->lockout_id}/unlock?application_id=7")->assertOk();
 
         $user->is_active = false;
         $this->assertFalse($user->can('is-admin'));

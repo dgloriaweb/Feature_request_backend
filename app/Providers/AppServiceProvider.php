@@ -48,18 +48,32 @@ class AppServiceProvider extends ServiceProvider
             }
         });
 
-        Gate::define('is-admin', function (User $user): bool {
+        $hasAdminMembership = function (User $user, ?int $applicationId = null): bool {
+            $memberships = $user->members();
+            if ($applicationId !== null) {
+                $memberships->where('application_id', $applicationId);
+            }
+
+            return $memberships->whereHas('userGroup', fn ($group) => $group
+                ->where(['user_group_id' => 1, 'code' => 'superuser'])
+                ->orWhere(fn ($admin) => $admin->where('user_group_id', 2)->where('code', 'admins')))
+                ->exists();
+        };
+        $isConfiguredAdmin = fn (User $user): bool => in_array(
+            (string) $user->getKey(),
+            config('auth.login_lockout.admin_ids'),
+            true
+        );
+        $isAdmin = function (User $user, ?int $applicationId = null) use ($hasAdminMembership, $isConfiguredAdmin): bool {
             if (! $user->is_active) {
                 return false;
             }
 
-            return in_array((string) $user->getKey(), config('auth.login_lockout.admin_ids'), true)
-                || $user->members()
-                    ->whereHas('userGroup', fn ($group) => $group
-                        ->where(['user_group_id' => 1, 'code' => 'superuser'])
-                        ->orWhere(fn ($admin) => $admin->where('user_group_id', 2)->where('code', 'admins')))
-                    ->exists();
-        });
+            return $isConfiguredAdmin($user) || $hasAdminMembership($user, $applicationId);
+        };
+
+        Gate::define('is-admin', fn (User $user): bool => $isAdmin($user));
+        Gate::define('is-admin-for-application', fn (User $user, int $applicationId): bool => $isAdmin($user, $applicationId));
 
         if (empty(config('cors.allowed_origins')) && empty(config('cors.allowed_origins_patterns'))) {
             Log::error(

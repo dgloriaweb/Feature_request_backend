@@ -24,13 +24,20 @@ class MeController extends Controller
         return response()->json($request->user()->only(['id', 'name', 'email']));
     }
 
+    /**
+     * @queryParam application_id integer required Current application. Example: 2
+     */
     #[Endpoint('Check administrator access')]
     #[Response(['success' => true, 'is_admin' => false], status: 200)]
     public function adminAccess(Request $request): JsonResponse
     {
+        $validated = $request->validate([
+            'application_id' => ['required', 'integer', 'exists:application,application_id'],
+        ]);
+
         return response()->json([
             'success' => true,
-            'is_admin' => $request->user()->can('is-admin'),
+            'is_admin' => $request->user()->can('is-admin-for-application', (int) $validated['application_id']),
         ])->header('Cache-Control', 'private, no-store');
     }
 

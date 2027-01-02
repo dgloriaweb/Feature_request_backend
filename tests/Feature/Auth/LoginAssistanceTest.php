@@ -274,24 +274,25 @@ class LoginAssistanceTest extends TestCase
     public function test_admin_pending_flag_is_scoped_to_lockout_even_when_relocked_in_same_second(): void
     {
         $this->freezeTime();
+        $this->user->members()->create(['application_id' => 1, 'user_group_id' => 4]);
         $lock = $this->lock();
         $this->submit();
         $admin = User::factory()->create();
         config(['auth.login_lockout.admin_ids' => [(string) $admin->id]]);
         $token = $admin->createToken('api')->plainTextToken;
         $this->withToken($token);
-        $url = '/api/admin/login-lockouts';
+        $url = '/api/admin/login-lockouts?application_id=1';
         $this->getJson($url)->assertOk()->assertJsonPath('data.0.assistance_pending', true)
             ->assertJsonPath('data.0.assistance.recognised', false);
         $lockoutId = $this->getJson($url)->json('data.0.id');
-        $this->getJson('/api/admin/users')->assertJsonPath('data.0.attempt.id', $lockoutId);
-        $this->postJson("$url/$lockoutId/unlock")->assertOk();
+        $this->getJson('/api/admin/users?application_id=1')->assertJsonPath('data.0.attempt.id', $lockoutId);
+        $this->postJson("/api/admin/login-lockouts/$lockoutId/unlock?application_id=1")->assertOk();
         $this->getJson($url)->assertJsonCount(0, 'data');
         Auth::forgetGuards();
         $this->withoutToken();
         $this->lock();
         $this->withToken($token);
-        $this->postJson("$url/$lockoutId/unlock")->assertNotFound();
+        $this->postJson("/api/admin/login-lockouts/$lockoutId/unlock?application_id=1")->assertNotFound();
         $this->getJson($url)->assertJsonPath('data.0.assistance_pending', false)
             ->assertJsonPath('data.0.assistance', null);
         $this->submit();

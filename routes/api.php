@@ -1,7 +1,6 @@
 <?php
 
 use App\Http\Controllers\Api\Admin\LoginLockoutController;
-use App\Http\Controllers\Api\Admin\MemberController;
 use App\Http\Controllers\Api\Admin\UserController;
 use App\Http\Controllers\Api\ApplicationContextController;
 use App\Http\Controllers\Api\Auth\LoginAssistanceController;
@@ -42,8 +41,6 @@ Route::get('/user/admin-access', [MeController::class, 'adminAccess'])
 
 Route::middleware(['auth:sanctum', 'can:is-admin'])
     ->group(function () {
-        Route::get('/members', [MemberController::class, 'show']);
-        Route::post('/members', [MemberController::class, 'store']);
         Route::get('/admin/users', [UserController::class, 'index']);
         Route::get('/admin/users/{user}/events', [UserController::class, 'events'])->whereNumber('user');
         Route::post('/admin/users/{user}/disable', [UserController::class, 'disable'])->whereNumber('user');
