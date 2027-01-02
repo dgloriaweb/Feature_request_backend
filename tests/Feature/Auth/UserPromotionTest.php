@@ -11,7 +11,7 @@ class UserPromotionTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_promote_requires_a_matching_origin_and_updates_the_selected_membership(): void
+    public function test_promote_requires_a_matching_origin_and_adds_admin_membership_for_that_application(): void
     {
         DB::table('application')->insert([
             ['application_id' => 1, 'name' => 'App 1', 'slug' => 'app1', 'url' => 'https://app1.test', 'status' => 1],
@@ -54,11 +54,19 @@ class UserPromotionTest extends TestCase
         $this->assertDatabaseHas('member', [
             'user_id' => $target->id,
             'application_id' => 2,
+            'user_group_id' => 3,
+        ]);
+        $this->assertDatabaseHas('member', [
+            'user_id' => $target->id,
+            'application_id' => 2,
             'user_group_id' => 2,
         ]);
+        $this->getJson('/api/admin/users?application_id=2')
+            ->assertOk()
+            ->assertJsonPath('data.0.user.apps', [2]);
     }
 
-    public function test_promote_reports_unexpected_group_id_and_still_updates_it(): void
+    public function test_promote_reports_unexpected_group_id_and_still_adds_admin_membership(): void
     {
         DB::table('application')->insert([
             'application_id' => 2, 'name' => 'App 2', 'slug' => 'app2', 'url' => 'https://app2.test', 'status' => 1,
@@ -77,11 +85,16 @@ class UserPromotionTest extends TestCase
         $this->assertDatabaseHas('member', [
             'user_id' => $target->id,
             'application_id' => 2,
+            'user_group_id' => 99,
+        ]);
+        $this->assertDatabaseHas('member', [
+            'user_id' => $target->id,
+            'application_id' => 2,
             'user_group_id' => 2,
         ]);
     }
 
-    public function test_revoke_admin_updates_only_the_selected_membership_to_regular_member(): void
+    public function test_revoke_admin_removes_only_the_selected_application_admin_membership(): void
     {
         DB::table('application')->insert([
             ['application_id' => 1, 'name' => 'App 1', 'slug' => 'app1', 'url' => 'https://app1.test', 'status' => 1],
@@ -94,7 +107,9 @@ class UserPromotionTest extends TestCase
 
         $admin = User::factory()->create();
         $target = User::factory()->create();
+        $target->members()->create(['application_id' => 1, 'user_group_id' => 4]);
         $target->members()->create(['application_id' => 1, 'user_group_id' => 2]);
+        $target->members()->create(['application_id' => 2, 'user_group_id' => 4]);
         $target->members()->create(['application_id' => 2, 'user_group_id' => 2]);
         config(['auth.login_lockout.admin_ids' => [(string) $admin->id]]);
         $this->withToken($admin->createToken('api')->plainTextToken)
@@ -106,6 +121,16 @@ class UserPromotionTest extends TestCase
         $this->assertDatabaseHas('member', [
             'user_id' => $target->id,
             'application_id' => 1,
+            'user_group_id' => 4,
+        ]);
+        $this->assertDatabaseMissing('member', [
+            'user_id' => $target->id,
+            'application_id' => 1,
+            'user_group_id' => 2,
+        ]);
+        $this->assertDatabaseHas('member', [
+            'user_id' => $target->id,
+            'application_id' => 2,
             'user_group_id' => 4,
         ]);
         $this->assertDatabaseHas('member', [

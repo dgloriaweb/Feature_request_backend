@@ -28,7 +28,7 @@ class ManagedUserResource extends JsonResource
                 'id' => $this->id,
                 'name' => $this->name,
                 'email' => $this->email,
-                'apps' => $memberships->pluck('application_id'),
+                'apps' => $memberships->pluck('application_id')->unique()->values(),
                 'group' => $memberships->pluck('group')->filter()->unique()->implode(', '),
                 'memberships' => $memberships,
             ],

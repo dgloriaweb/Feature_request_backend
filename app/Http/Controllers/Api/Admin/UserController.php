@@ -77,10 +77,18 @@ class UserController extends Controller
      */
     public function promote(Request $request, int $user): JsonResponse
     {
-        $membership = $this->memberForAdminRequest($request, $user);
+        $applicationId = $this->authorizedApplicationId($request);
+        $membership = Member::query()
+            ->where('user_id', $user)
+            ->where('application_id', $applicationId)
+            ->orderBy('member_id')
+            ->firstOrFail();
         $previousGroupId = (int) $membership->user_group_id;
-        $membership->user_group_id = 2;
-        $membership->save();
+        Member::firstOrCreate([
+            'user_id' => $user,
+            'application_id' => $applicationId,
+            'user_group_id' => 2,
+        ]);
 
         $message = in_array($previousGroupId, [3, 4], true)
             ? 'User promoted successfully.'
@@ -101,16 +109,14 @@ class UserController extends Controller
      */
     public function revokeAdmin(Request $request, int $user): JsonResponse
     {
-        $membership = $this->memberForAdminRequest($request, $user);
-        $previousGroupId = (int) $membership->user_group_id;
-        $membership->user_group_id = 4;
-        $membership->save();
+        $applicationId = $this->authorizedApplicationId($request);
+        Member::query()
+            ->where('user_id', $user)
+            ->where('application_id', $applicationId)
+            ->where('user_group_id', 2)
+            ->delete();
 
-        $message = $previousGroupId === 2
-            ? 'User admin access revoked successfully.'
-            : "user group id was unexpected={$previousGroupId}";
-
-        return response()->json(['message' => $message]);
+        return response()->json(['message' => 'User admin access revoked successfully.']);
     }
 
     public function disable(int $user): JsonResponse
@@ -145,7 +151,7 @@ class UserController extends Controller
         abort_unless($request->user()->can('is-admin-for-application', $applicationId), 403);
     }
 
-    private function memberForAdminRequest(Request $request, int $user): Member
+    private function authorizedApplicationId(Request $request): int
     {
         $applicationId = $this->applicationId($request);
         $source = $request->header('Origin') ?? $request->header('Referer');
@@ -160,10 +166,7 @@ class UserController extends Controller
         abort_unless($application !== null && (int) $application->application_id === $applicationId, 403);
         $this->authorizeForApplication($request, $applicationId);
 
-        return Member::query()
-            ->where('user_id', $user)
-            ->where('application_id', $applicationId)
-            ->firstOrFail();
+        return $applicationId;
     }
 
     private function userInApplication(int $user, int $applicationId, array $columns): User

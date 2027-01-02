@@ -56,6 +56,7 @@ class ApiResponseTest extends TestCase
         $this->postJson($url)->assertForbidden()->assertJsonPath('type', 'warning')
             ->assertJsonPath('message', 'Only members can create new entries.');
         $member = $user->members()->create(['application_id' => $app, 'user_group_id' => 3]);
+        $user->members()->create(['application_id' => $app, 'user_group_id' => 2]);
         $payload = [
             'category_id' => DB::table('category')->value('category_id'),
             'type' => 'suggestion', 'title' => '  Feedback  ', 'description' => 'One & two', 'status_id' => 0,

@@ -44,6 +44,7 @@ class CreateEntryController extends Controller
         $member = Member::query()
             ->where('user_id', $request->user()->id)
             ->where('application_id', $application_id)
+            ->orderBy('member_id')
             ->first();
 
         if (! $member) {
