@@ -21,17 +21,11 @@ See [Account access and privacy](docs/authentication.md) for guidance on sign-in
 - [ ] Delete user activity after 6 months
 - [ ] Delete entries older than 6 months if 5 or 6
 - [ ] Delete entries older than 24 months by updated_date (irrelevant/outdated) unless status is > 3
+- [ ] Remove the user-group field and dependency from discussions; use the member relationship instead and update the related migrations and code.
 
 #### User admin
 
-- [x] Add `POST /api/admin/users/{userId}/promote`; match `application_id` to `Origin` (or `Referer` when absent).
-- [x] Add `POST /api/admin/users/{userId}/revoke-admin` to revoke admin access for the selected application.
-- [x] Track failed passwords across /login, /api/login and /api/auth.
-- [x] Lock on failure five and return HTTP 429 for a correct password while locked.
-- [x] Allow authorised admins to view and manually clear lockouts.
-- [x] Test login lockouts and admin permissions.
-- [x] Write the frontend prompt for the lockout message.
-- [ ] Always offer an optional contact form after clicking assistance, regardless of the backend assessment. Otherwise, different responses could reveal whether an email address exists in your database.
+
 
 #### Email
 

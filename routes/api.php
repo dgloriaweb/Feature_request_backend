@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\Admin\LoginLockoutController;
+use App\Http\Controllers\Api\Admin\CategoryController;
 use App\Http\Controllers\Api\Admin\UserController;
 use App\Http\Controllers\Api\ApplicationContextController;
 use App\Http\Controllers\Api\Auth\LoginAssistanceController;
@@ -42,6 +43,8 @@ Route::get('/user/admin-access', [MeController::class, 'adminAccess'])
 Route::middleware(['auth:sanctum', 'can:is-admin'])
     ->group(function () {
         Route::get('/admin/users', [UserController::class, 'index']);
+        Route::post('/admin/categories', [CategoryController::class, 'store']);
+        Route::post('/admin/categories/{categoryId}', [CategoryController::class, 'update'])->whereNumber('categoryId');
         Route::get('/admin/users/{user}/events', [UserController::class, 'events'])->whereNumber('user');
         Route::post('/admin/users/{user}/promote', [UserController::class, 'promote'])->whereNumber('user');
         Route::post('/admin/users/{user}/revoke-admin', [UserController::class, 'revokeAdmin'])->whereNumber('user');
