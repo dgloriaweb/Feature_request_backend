@@ -24,11 +24,8 @@ See [Account access and privacy](docs/authentication.md) for guidance on sign-in
 
 #### User admin
 
-- [x] Scope user events, lockout listing/unlocking, and admin-access checks to the selected application while preserving configured global administrators. These requests require `application_id`.
-- [ ] Decide how to scope account enable/disable by application; these endpoints remain account-wide and do not require `application_id` for now.
-- [x] Filter the admin user list by `application_id` and return only memberships for that application.
-- [ ] Add `POST /api/admin/users/{userId}/promote` to promote a user for the selected application.
-- [ ] Add `POST /api/admin/users/{userId}/revoke-admin` to revoke admin access for the selected application.
+- [x] Add `POST /api/admin/users/{userId}/promote`; match `application_id` to `Origin` (or `Referer` when absent).
+- [x] Add `POST /api/admin/users/{userId}/revoke-admin` to revoke admin access for the selected application.
 - [x] Track failed passwords across /login, /api/login and /api/auth.
 - [x] Lock on failure five and return HTTP 429 for a correct password while locked.
 - [x] Allow authorised admins to view and manually clear lockouts.

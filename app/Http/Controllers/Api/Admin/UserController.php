@@ -4,9 +4,11 @@ namespace App\Http\Controllers\Api\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\ManagedUserResource;
+use App\Models\Member;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class UserController extends Controller
 {
@@ -63,6 +65,54 @@ class UserController extends Controller
         return response()->json($events)->header('Cache-Control', 'private, no-store');
     }
 
+    /**
+     * Promote a user to application admin
+     *
+     * @group Administration
+     * @authenticated
+     * @urlParam user integer required User ID. Example: 8
+     * @queryParam application_id integer required Application to promote the user in. Example: 2
+     * @header Origin Frontend origin registered for the application. Example: https://app.example.com
+     * @header Referer Used only when Origin is absent. Example: https://app.example.com/feature-requests
+     */
+    public function promote(Request $request, int $user): JsonResponse
+    {
+        $membership = $this->memberForAdminRequest($request, $user);
+        $previousGroupId = (int) $membership->user_group_id;
+        $membership->user_group_id = 2;
+        $membership->save();
+
+        $message = in_array($previousGroupId, [3, 4], true)
+            ? 'User promoted successfully.'
+            : "user group id was unexpected={$previousGroupId}";
+
+        return response()->json(['message' => $message]);
+    }
+
+    /**
+     * Revoke a user's application admin access
+     *
+     * @group Administration
+     * @authenticated
+     * @urlParam user integer required User ID. Example: 8
+     * @queryParam application_id integer required Application to revoke admin access in. Example: 2
+     * @header Origin Frontend origin registered for the application. Example: https://app.example.com
+     * @header Referer Used only when Origin is absent. Example: https://app.example.com/feature-requests
+     */
+    public function revokeAdmin(Request $request, int $user): JsonResponse
+    {
+        $membership = $this->memberForAdminRequest($request, $user);
+        $previousGroupId = (int) $membership->user_group_id;
+        $membership->user_group_id = 4;
+        $membership->save();
+
+        $message = $previousGroupId === 2
+            ? 'User admin access revoked successfully.'
+            : "user group id was unexpected={$previousGroupId}";
+
+        return response()->json(['message' => $message]);
+    }
+
     public function disable(int $user): JsonResponse
     {
         $subject = User::findOrFail($user, ['id', 'is_active']);
@@ -93,6 +143,27 @@ class UserController extends Controller
     private function authorizeForApplication(Request $request, int $applicationId): void
     {
         abort_unless($request->user()->can('is-admin-for-application', $applicationId), 403);
+    }
+
+    private function memberForAdminRequest(Request $request, int $user): Member
+    {
+        $applicationId = $this->applicationId($request);
+        $source = $request->header('Origin') ?? $request->header('Referer');
+        $parts = parse_url($source ?? '');
+        $origin = isset($parts['scheme'], $parts['host'])
+            ? $parts['scheme'].'://'.$parts['host'].(isset($parts['port']) ? ':'.$parts['port'] : '')
+            : null;
+        $application = $origin === null
+            ? null
+            : DB::table('application')->where('url', $origin)->first(['application_id']);
+
+        abort_unless($application !== null && (int) $application->application_id === $applicationId, 403);
+        $this->authorizeForApplication($request, $applicationId);
+
+        return Member::query()
+            ->where('user_id', $user)
+            ->where('application_id', $applicationId)
+            ->firstOrFail();
     }
 
     private function userInApplication(int $user, int $applicationId, array $columns): User

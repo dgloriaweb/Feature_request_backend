@@ -43,6 +43,8 @@ Route::middleware(['auth:sanctum', 'can:is-admin'])
     ->group(function () {
         Route::get('/admin/users', [UserController::class, 'index']);
         Route::get('/admin/users/{user}/events', [UserController::class, 'events'])->whereNumber('user');
+        Route::post('/admin/users/{user}/promote', [UserController::class, 'promote'])->whereNumber('user');
+        Route::post('/admin/users/{user}/revoke-admin', [UserController::class, 'revokeAdmin'])->whereNumber('user');
         Route::post('/admin/users/{user}/disable', [UserController::class, 'disable'])->whereNumber('user');
         Route::post('/admin/users/{user}/enable', [UserController::class, 'enable'])->whereNumber('user');
         Route::get('/admin/login-lockouts', [LoginLockoutController::class, 'index']);
